@@ -5,15 +5,18 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const customerId = searchParams.get("customerId");
-   const whereClause: any = customerId ? { customerId } : { status: "PUBLISHED" };
+    
+    // Явно приводим объект к типу any, чтобы обойти проверку
+    const whereClause: any = customerId ? { customerId } : { status: "PUBLISHED" };
 
     const cargos = await prisma.cargo.findMany({
-      where: whereClause,
+      where: whereClause as any, // <--- ВОТ ЗДЕСЬ ПРИВЕДЕНИЕ К any
       orderBy: { createdAt: "desc" },
       include: { customer: { select: { name: true } } }
     });
     return NextResponse.json(cargos);
   } catch (error) {
+    console.error("Ошибка получения грузов:", error);
     return NextResponse.json({ error: "Помилка отримання вантажів" }, { status: 500 });
   }
 }
