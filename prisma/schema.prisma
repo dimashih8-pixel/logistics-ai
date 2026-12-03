@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  CARRIER
+  ADMIN
+}
+
+enum BodyType {
+  TENT
+  ISOTHERM
+  REEFER
+  FLATBED
+  TIPPER
+  VAN
+  CONTAINER
+  TRAWLER
+  TIMBER
+  GRAIN
+  GRAIN_TIPPER
+  TANKER_GAS
+  TANKER_FOOD
+  TANKER_CHEM
+  CEMENT
+  POULTRY
+  LIVESTOCK
+  CAR_CARRIER
+  BUS
+  MANIPULATOR
+  PLATFORM
+  OTHER
+}
+
+enum CargoCategory {
+  GENERAL
+  BULK
+  METAL
+  PALLETIZED
+  LIQUID
+  PERISHABLE
+  FROZEN
+  DANGEROUS
+  OVERSIZED
+  CONTAINER
+  LIVESTOCK
+  VEHICLES
+  FRAGILE
+  OTHER
+}
+
+enum OrderStatus {
+  PUBLISHED
+  CARRIER_SELECTED
+  CONFIRMED
+  IN_TRANSIT
+  DELIVERED
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String?
+  role          Role      @default(CUSTOMER)
+  name          String?
+  phone         String?
+  isVerified    Boolean   @default(false)
+  rating        Float     @default(0)
+  isOnline      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  vehicles      Vehicle[]
+  cargos        Cargo[]   @relation("CustomerCargos")
+  ordersAsCustomer Order[] @relation("CustomerOrders")
+  ordersAsCarrier  Order[] @relation("CarrierOrders")
+  searchProfiles SearchProfile[]
+}
+
+model Vehicle {
+  id            String    @id @default(cuid())
+  carrierId     String
+  carrier       User      @relation(fields: [carrierId], references: [id])
+  type          BodyType
+  capacityKg    Int
+  lengthM       Float?
+  widthM        Float?
+  heightM       Float?
+  volumeM3      Float?
+  plateNumber   String?
+  currentCity   String?
+  currentLat    Float?
+  currentLng    Float?
+  isAvailable   Boolean   @default(true)
+  notes         String?
+  hasGps        Boolean   @default(false)
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  ?
+    status        String    @default("ACTIVE") // ACTIVE, IN_REPAIR
+  
+  searchProfiles SearchProfile[]
+  offers        Offer[]
+}
+
+model Cargo {
+  id            String    @id @default(cuid())
+  customerId    String
+  customer      User      @relation("CustomerCargos", fields: [customerId], references: [id])
+  
+  fromCity      String
+  fromLat       Float?
+  fromLng       Float?
+  toCity        String
+  toLat         Float?
+  toLng         Float?
+  
+  title         String
+  category      CargoCategory @default(GENERAL)
+  weightKg      Int
+  volumeM3      Float?
+  lengthM       Float?
+  widthM        Float?
+  heightM       Float?
+  bodyType      BodyType
+  loadingDate   DateTime
+  priceOffered  Int?
+  status        OrderStatus   @default(PUBLISHED)
+  isDemo        Boolean       @default(false)
+  notes         String?
+  contactPhone  String?
+  
+  distanceKm    Int?
+  pricePerKm    Float?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  offers        Offer[]
+  order         Order?
+  notifications CargoNotification[]
+}
+
+model Offer {
+  id            String    @id @default(cuid())
+  cargoId       String
+  cargo         Cargo     @relation(fields: [cargoId], references: [id])
+  carrierId     String
+  vehicleId     String?
+  vehicle       Vehicle?  @relation(fields: [vehicleId], references: [id])
+  
+  price         Int
+  distanceKm    Float?
+  etaHours      Float?
+  score         Float?
+  status        String    @default("pending")
+  isDemo        Boolean   @default(false)
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Order {
+  id            String    @id @default(cuid())
+  cargoId       String    @unique
+  cargo         Cargo     @relation(fields: [cargoId], references: [id])
+  
+  customerId    String
+  customer      User      @relation("CustomerOrders", fields: [customerId], references: [id])
+  
+  carrierId     String
+  carrier       User      @relation("CarrierOrders", fields: [carrierId], references: [id])
+  
+  status        OrderStatus @default(CARRIER_SELECTED)
+  finalPrice    Int
+  isDemo        Boolean     @default(false)
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  completedAt   DateTime?
+}
+
+model SearchProfile {
+  id            String    @id @default(cuid())
+  carrierId     String
+  carrier       User      @relation(fields: [carrierId], references: [id])
+  vehicleId     String
+  vehicle       Vehicle   @relation(fields: [vehicleId], references: [id])
+  
+  isActive      Boolean   @default(true)
+  currentCity   String?
+  currentLat    Float?
+  currentLng    Float?
+  maxRadiusKm   Int       @default(100)
+  minPrice      Int?
+  allowBackhaul Boolean   @default(true)
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  cityFilters   CityFilter[]
+}
+
+model CargoNotification {
+  id            String    @id @default(cuid())
+  cargoId       String
+  cargo         Cargo     @relation(fields: [cargoId], references: [id])
+  carrierId     String
+  
+  score         Float?
+  distanceKm    Float?
+  status        String    @default("pending") // pending, viewed, accepted, declined, expired
+  isPreMatch    Boolean   @default(false)
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
+}
+
+model CityFilter {
+  id            String    @id @default(cuid())
+  profileId     String
+  profile       SearchProfile @relation(fields: [profileId], references: [id])
+  type          String
+  scope         String
+  value         String?
+  lat           Float?
+  lng           Float?
+  radiusKm      Int?
+}
