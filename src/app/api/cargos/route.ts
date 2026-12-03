@@ -5,7 +5,7 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const customerId = searchParams.get("customerId");
-    const whereClause = customerId ? { customerId } : { status: "PUBLISHED" };
+   const whereClause = customerId ? { customerId } : { status: "PUBLISHED" as const };
 
     const cargos = await prisma.cargo.findMany({
       where: whereClause,
