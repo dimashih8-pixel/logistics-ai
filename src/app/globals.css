@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* @keyframes drive-in {
+  0% { transform: translateX(100vw); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes bounce-truck {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.animate-drive-in {
+  animation: drive-in 3s ease-out forwards;
+}
+
+.animate-bounce-truck {
+  animation: bounce-truck 0.5s infinite;
+}... остальной код ... *//* Анимация для фуры */
+@keyframes drive-in-reverse {
+  0% { transform: translateX(100vw); opacity: 0; }
+  10% { opacity: 1; }
+  40% { transform: translateX(15vw); } /* Подъехал к рампе */
+  60% { transform: translateX(15vw); } /* Пауза */
+  100% { transform: translateX(28vw); } /* Сдает назад к рампе */
+}
+
+.animate-truck-reverse {
+  animation: drive-in-reverse 8s infinite ease-in-out;
+}
