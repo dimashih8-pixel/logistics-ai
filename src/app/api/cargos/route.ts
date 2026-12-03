@@ -5,12 +5,18 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const customerId = searchParams.get("customerId");
+
+    // Создаем объект для поиска
+    const whereClause: any = {};
     
-    // Явно приводим объект к типу any, чтобы обойти проверку
-    const whereClause: any = customerId ? { customerId } : { status: "PUBLISHED" };
+    if (customerId) {
+      whereClause.customerId = customerId;
+    } else {
+      whereClause.status = "PUBLISHED"; // Теперь TypeScript не будет ругаться
+    }
 
     const cargos = await prisma.cargo.findMany({
-      where: whereClause as any, // <--- ВОТ ЗДЕСЬ ПРИВЕДЕНИЕ К any
+      where: whereClause,
       orderBy: { createdAt: "desc" },
       include: { customer: { select: { name: true } } }
     });
