@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
+import { bodyTypeLabel } from "../../../../lib/labels";
 
 export default function MyVehiclesPage() {
   const { data: session } = useSession();
@@ -72,7 +73,7 @@ export default function MyVehiclesPage() {
                 <div className="flex justify-between items-start mb-3">
                   <div>
                     <h3 className="text-xl font-bold text-white">{v.plateNumber || "Без номеру"}</h3>
-                    <p className="text-zinc-400 text-xs mt-1">{v.type}</p>
+                    <p className="text-zinc-400 text-xs mt-1">{bodyTypeLabel(v.type)}</p>
                   </div>
                   <span className={`px-2 py-1 rounded-full text-[10px] font-bold ${
                     v.status === "IN_REPAIR" ? 'bg-yellow-500/20 text-yellow-400' : 

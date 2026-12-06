@@ -32,10 +32,27 @@ export const badRequest = (msg: string) =>
 export const conflict = (msg: string) =>
   NextResponse.json({ error: msg }, { status: 409 });
 
+// Назви полів для повідомлень користувачу — сайт лише українською
+const FIELD_LABELS: Record<string, string> = {
+  email: "Email", password: "Пароль", name: "Ім'я", phone: "Телефон", role: "Роль",
+  fromCity: "Звідки", toCity: "Куди", fromAddress: "Адреса завантаження", toAddress: "Адреса розвантаження",
+  title: "Опис вантажу", category: "Тип вантажу", weightKg: "Вага", volumeM3: "Об'єм",
+  lengthM: "Довжина", widthM: "Ширина", heightM: "Висота", pallets: "Палети",
+  tempMin: "Температура від", tempMax: "Температура до", requirements: "Особливі вимоги",
+  bodyType: "Тип транспорту", type: "Тип кузова", mode: "Режим оформлення", distanceKm: "Відстань",
+  pricePerKm: "Ціна за км", priceOffered: "Ціна", loadingDate: "Дата завантаження",
+  notes: "Коментар", contactPhone: "Контактний телефон", capacityKg: "Вантажопідйомність",
+  plateNumber: "Номер", currentCity: "Місто", price: "Ціна", vehicleId: "Машина",
+  cargoId: "Вантаж", offerId: "Пропозиція", status: "Статус", text: "Повідомлення",
+};
+
 export function validationError(err: ZodError) {
   const first = err.issues[0];
-  const field = first?.path.join(".");
-  return badRequest(field ? `Невірне поле «${field}»: ${first.message}` : "Невірні дані");
+  const key = first?.path.join(".");
+  if (!key) return badRequest("Невірні дані");
+  // Стандартні англійські тексти zod не показуємо
+  const msg = /[а-яіїєґ]/i.test(first.message) ? first.message : "невірне значення";
+  return badRequest(`${FIELD_LABELS[key] ?? key}: ${msg}`);
 }
 
 export function serverError(context: string, error: unknown) {

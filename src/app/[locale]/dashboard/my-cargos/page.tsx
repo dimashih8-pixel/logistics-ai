@@ -2,18 +2,7 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-const translateStatus = (status: string) => {
-  const statuses: Record<string, string> = {
-    PUBLISHED: "Опубліковано",
-    CARRIER_SELECTED: "Обрано перевізника",
-    CONFIRMED: "Підтверджено",
-    IN_TRANSIT: "В дорозі",
-    DELIVERED: "Доставлено",
-    COMPLETED: "Завершено",
-    CANCELLED: "Скасовано",
-  };
-  return statuses[status] || status;
-};
+import { translateStatus } from "../../../../lib/orderStatus";
 
 export default function MyCargosPage() {
   const { data: session } = useSession();

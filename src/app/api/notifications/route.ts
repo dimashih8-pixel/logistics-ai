@@ -19,7 +19,26 @@ export async function GET() {
         include: { cargo: true },
         orderBy: { createdAt: "desc" },
       });
-      return NextResponse.json(notifications);
+
+      // Замовлення, де перевізника обрали і чекають його відповіді — найважливіше, тому першими
+      const awaiting = await prisma.order.findMany({
+        where: { carrierId: user.id, status: "CARRIER_SELECTED" },
+        include: { cargo: true },
+        orderBy: { createdAt: "desc" },
+      });
+
+      const strip = (c: any) => ({ ...c, contactPhone: null });
+      return NextResponse.json([
+        ...awaiting.map((o) => ({
+          id: o.id,
+          type: "SELECTED",
+          orderId: o.id,
+          price: o.finalPrice,
+          cargo: strip(o.cargo),
+          createdAt: o.createdAt,
+        })),
+        ...notifications.map((n) => ({ ...n, type: "CARGO", cargo: strip(n.cargo) })),
+      ]);
     }
 
     // Для заказчика: новые предложения по его грузам
@@ -30,7 +49,7 @@ export async function GET() {
     });
     // В формате, похожем на уведомления (чтобы страница не ломалась)
     return NextResponse.json(
-      offers.map((o) => ({ id: o.id, cargo: o.cargo, createdAt: o.createdAt, type: "OFFER" }))
+      offers.map((o) => ({ id: o.id, cargo: o.cargo, price: o.price, createdAt: o.createdAt, type: "OFFER" }))
     );
   } catch (error) {
     return serverError("Помилка отримання уведомлень:", error);
@@ -43,13 +62,13 @@ export async function DELETE(req: Request) {
     if (!user) return unauthorized();
 
     const id = new URL(req.url).searchParams.get("id");
-    if (!id) return badRequest("Не вказано ID уведомлення");
+    if (!id) return badRequest("Не вказано ID сповіщення");
 
     // Удаляем только своё уведомление
     const result = await prisma.cargoNotification.deleteMany({ where: { id, carrierId: user.id } });
     if (result.count === 0) return notFound();
 
-    return NextResponse.json({ message: "Уведомлення видалено" });
+    return NextResponse.json({ message: "Сповіщення видалено" });
   } catch (error) {
     return serverError("Помилка видалення уведомлення:", error);
   }

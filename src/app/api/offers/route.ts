@@ -5,6 +5,7 @@ import {
   validationError, serverError,
 } from "../../../lib/api";
 import { offerCreateSchema } from "../../../lib/validation";
+import { isConfirmedStage } from "../../../lib/orderStatus";
 
 export async function GET(req: Request) {
   try {
@@ -26,7 +27,41 @@ export async function GET(req: Request) {
         include: { vehicle: true },
         orderBy: { price: "asc" },
       });
-      return NextResponse.json(offers);
+
+      // Дані для порівняння перевізників — лише реальні показники з бази
+      const carrierIds = [...new Set(offers.map((o) => o.carrierId))];
+      const [carriers, completed, cancelled] = await Promise.all([
+        prisma.user.findMany({
+          where: { id: { in: carrierIds } },
+          select: { id: true, name: true, rating: true, isVerified: true, createdAt: true },
+        }),
+        prisma.order.groupBy({
+          by: ["carrierId"],
+          where: { carrierId: { in: carrierIds }, status: "COMPLETED" },
+          _count: { _all: true },
+        }),
+        prisma.order.groupBy({
+          by: ["carrierId"],
+          where: { carrierId: { in: carrierIds }, status: "CANCELLED" },
+          _count: { _all: true },
+        }),
+      ]);
+      const byId = new Map(carriers.map((c) => [c.id, c]));
+      const completedBy = new Map(completed.map((c) => [c.carrierId, c._count._all]));
+      const cancelledBy = new Map(cancelled.map((c) => [c.carrierId, c._count._all]));
+
+      return NextResponse.json(
+        offers.map((o) => ({
+          ...o,
+          carrier: byId.get(o.carrierId)
+            ? {
+                ...byId.get(o.carrierId),
+                completedOrders: completedBy.get(o.carrierId) ?? 0,
+                cancelledOrders: cancelledBy.get(o.carrierId) ?? 0,
+              }
+            : null,
+        }))
+      );
     }
 
     if (carrierId) {
@@ -36,12 +71,34 @@ export async function GET(req: Request) {
       const offers = await prisma.offer.findMany({
         where: { carrierId: user.id },
         include: {
-          cargo: { include: { customer: { select: { name: true, phone: true } } } },
+          cargo: {
+            include: {
+              customer: { select: { name: true, phone: true } },
+              order: { select: { id: true, status: true, carrierId: true } },
+            },
+          },
           vehicle: true,
         },
         orderBy: { createdAt: "desc" },
       });
-      return NextResponse.json(offers);
+
+      // Телефон замовника — лише коли замовлення з цим перевізником підтверджене
+      return NextResponse.json(
+        offers.map((o) => {
+          const order = o.cargo.order;
+          const open = order && order.carrierId === user.id && isConfirmedStage(order.status);
+          const { contactPhone, customer, ...cargo } = o.cargo;
+          return {
+            ...o,
+            cargo: {
+              ...cargo,
+              contactPhone: open ? contactPhone : null,
+              customer: customer ? { name: customer.name, phone: open ? customer.phone : null } : null,
+              order: order && order.carrierId === user.id ? { id: order.id, status: order.status } : null,
+            },
+          };
+        })
+      );
     }
 
     return badRequest("Не вказано параметри");

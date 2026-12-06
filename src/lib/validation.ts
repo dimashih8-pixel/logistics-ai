@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BodyType } from "@prisma/client";
+import { BodyType, CargoCategory, CargoMode } from "@prisma/client";
 
 // Пустая строка из формы -> undefined, иначе число
 const optionalNumber = z.preprocess(
@@ -22,23 +22,50 @@ export const registerSchema = z.object({
   role: z.enum(["CUSTOMER", "CARRIER"]).default("CUSTOMER"),
 });
 
-export const cargoCreateSchema = z.object({
-  fromCity: z.string().trim().min(1, "обов'язкове поле").max(100),
-  toCity: z.string().trim().min(1, "обов'язкове поле").max(100),
-  title: z.string().trim().min(1, "обов'язкове поле").max(200),
-  weightKg: z.coerce.number().int("ціле число").positive("має бути більше 0").max(200_000),
-  volumeM3: optionalNumber,
-  lengthM: optionalNumber,
-  widthM: optionalNumber,
-  heightM: optionalNumber,
-  bodyType: z.nativeEnum(BodyType),
-  distanceKm: optionalNumber,
-  pricePerKm: optionalNumber,
-  priceOffered: optionalNumber,
-  loadingDate: z.coerce.date({ invalid_type_error: "невірна дата" }),
-  notes: optionalText(2000),
-  contactPhone: optionalText(30),
-});
+// Температура может быть отрицательной (заморозка), поэтому не optionalNumber
+const optionalTemp = z.preprocess(
+  (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
+  z.number().finite().min(-40).max(40).optional()
+);
+
+export const cargoCreateSchema = z
+  .object({
+    fromCity: z.string().trim().min(1, "обов'язкове поле").max(100),
+    toCity: z.string().trim().min(1, "обов'язкове поле").max(100),
+    fromAddress: z.string().trim().min(2, "вкажіть адресу завантаження").max(200),
+    toAddress: z.string().trim().min(2, "вкажіть адресу розвантаження").max(200),
+    title: z.string().trim().min(1, "обов'язкове поле").max(200),
+    category: z.nativeEnum(CargoCategory).default("GENERAL"),
+    weightKg: z.coerce.number().int("ціле число").positive("має бути більше 0").max(200_000),
+    volumeM3: optionalNumber,
+    lengthM: optionalNumber,
+    widthM: optionalNumber,
+    heightM: optionalNumber,
+    pallets: z.preprocess(
+      (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
+      z.number().int("ціле число").positive().max(100).optional()
+    ),
+    tempMin: optionalTemp,
+    tempMax: optionalTemp,
+    requirements: optionalText(1000),
+    bodyType: z.nativeEnum(BodyType),
+    mode: z.nativeEnum(CargoMode).default("QUICK"),
+    distanceKm: optionalNumber,
+    pricePerKm: optionalNumber,
+    priceOffered: z.coerce.number({ invalid_type_error: "вкажіть ціну" }).positive("вкажіть ціну").max(100_000_000),
+    loadingDate: z.coerce.date({ invalid_type_error: "невірна дата" }),
+    notes: optionalText(2000),
+    contactPhone: z.string().trim().min(5, "вкажіть телефон").max(30),
+  })
+  .refine((d) => d.tempMin === undefined || d.tempMax === undefined || d.tempMin <= d.tempMax, {
+    message: "мінімальна температура більша за максимальну",
+    path: ["tempMin"],
+  })
+  // Небезпечні вантажі без документів не возять — швидкий режим для них заборонено
+  .refine((d) => !(d.category === "DANGEROUS" && d.mode === "QUICK"), {
+    message: "для небезпечного вантажу потрібне оформлення з документами",
+    path: ["mode"],
+  });
 
 export const vehicleCreateSchema = z.object({
   type: z.nativeEnum(BodyType),
@@ -70,5 +97,15 @@ export const orderCreateSchema = z.object({
 });
 
 export const orderStatusSchema = z.object({
-  status: z.enum(["IN_TRANSIT", "DELIVERED", "COMPLETED"]),
+  status: z.enum(["ARRIVED_LOADING", "LOADED", "IN_TRANSIT", "ARRIVED_UNLOADING", "DELIVERED", "COMPLETED"]),
+  note: optionalText(500),
+});
+
+export const orderRespondSchema = z.object({
+  accept: z.boolean(),
+  note: optionalText(500),
+});
+
+export const messageSchema = z.object({
+  text: z.string().trim().min(1, "порожнє повідомлення").max(2000),
 });

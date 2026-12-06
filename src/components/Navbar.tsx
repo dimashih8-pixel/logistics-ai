@@ -7,31 +7,66 @@ import { Bell } from "lucide-react";
 export function Navbar() {
   const { data: session } = useSession();
   const [notifCount, setNotifCount] = useState(0);
+  const userId = session?.user?.id;
 
-   useEffect(() => {
-    if (session?.user?.id) {
-      const fetchCount = () => {
-        fetch("/api/notifications")
-          .then((res) => res.json())
-          .then((data) => {
-            // API возвращает массив уведомлений — считаем его длину
-            if (!Array.isArray(data)) return;
-            const count = data.length;
-            // Если количество уведомлений УВЕЛИЧИЛОСЬ, играем звук колокольчика
-            if (count > notifCount) {
-              const bellSound = new Audio("/bell.mp3");
-              bellSound.play().catch(() => {});
-            }
-            setNotifCount(count);
-          })
-          .catch(() => {});
-      };
+  // Звуки сповіщень:
+  //  - гудок машини (/notification.mp3) — перевізнику, коли його напряму обрали на замовлення;
+  //  - дзвіночок (/bell.mp3) — на будь-яке інше нове сповіщення.
+  // Кожне сповіщення звучить лише один раз: вже "почуті" id зберігаємо в localStorage,
+  // тому повторний вхід на сторінку чи оновлення не вмикає звук знову.
+  useEffect(() => {
+    if (!userId) return;
+    const storageKey = `heard-notifications:${userId}`;
 
-      fetchCount();
-      const interval = setInterval(fetchCount, 10000); // Проверяем каждые 10 секунд
-      return () => clearInterval(interval);
-    }
-  }, [session, notifCount]); // <--- Важно: добавили notifCount, чтобы эффект видел изменение
+    const loadHeard = (): Set<string> | null => {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        return raw ? new Set(JSON.parse(raw)) : null;
+      } catch {
+        return null;
+      }
+    };
+    const saveHeard = (set: Set<string>) => {
+      try {
+        // Зберігаємо лише останні 500, щоб не розростався
+        localStorage.setItem(storageKey, JSON.stringify([...set].slice(-500)));
+      } catch {}
+    };
+
+    let stopped = false;
+    const check = async () => {
+      const res = await fetch("/api/notifications").catch(() => null);
+      if (!res || !res.ok || stopped) return;
+      const data = await res.json().catch(() => null);
+      if (!Array.isArray(data)) return;
+
+      setNotifCount(data.length);
+
+      const keyOf = (n: any) => `${n.type ?? "N"}:${n.id}`;
+      const heard = loadHeard();
+      if (heard === null) {
+        // Перший запуск у цьому браузері: старі сповіщення вважаємо почутими, без звуку
+        saveHeard(new Set(data.map(keyOf)));
+        return;
+      }
+
+      const fresh = data.filter((n: any) => !heard.has(keyOf(n)));
+      if (fresh.length === 0) return;
+
+      const directOrder = fresh.some((n: any) => n.type === "SELECTED");
+      new Audio(directOrder ? "/notification.mp3" : "/bell.mp3").play().catch(() => {});
+
+      fresh.forEach((n: any) => heard.add(keyOf(n)));
+      saveHeard(heard);
+    };
+
+    check();
+    const interval = setInterval(check, 10000);
+    return () => {
+      stopped = true;
+      clearInterval(interval);
+    };
+  }, [userId]);
 
   return (
     <nav className="absolute top-0 w-full z-50 flex justify-between items-center p-6 bg-gradient-to-b from-black/80 to-transparent text-white">
@@ -55,7 +90,7 @@ export function Navbar() {
             </Link>
 
             <Link href="/uk/dashboard" className="text-sm text-gray-300 hover:text-white transition flex items-center">
-              Вы вошли как: <span className="font-bold text-white ml-1">{session.user?.name}</span> 
+              Ви увійшли як: <span className="font-bold text-white ml-1">{session.user?.name}</span> 
               <span className="ml-2 px-2 py-1 bg-blue-600 rounded text-xs">
                 {session.user?.role === "CUSTOMER" ? "Замовник" : "Перевізник"}
               </span>
