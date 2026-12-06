@@ -7,6 +7,6 @@ export default createMiddleware({
  
 export const config = {
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico|uk/dashboard/search-cargo|ru/dashboard/search-cargo|en/dashboard/search-cargo).*)',
+     '/((?!api|_next/static|_next/image|favicon.ico|uk/search|ru/search|en/search|uk/dashboard/search-cargo|ru/dashboard/search-cargo|en/dashboard/search-cargo).*)',
   ],
 };
