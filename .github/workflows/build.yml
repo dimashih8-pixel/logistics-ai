@@ -1,0 +1,28 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Заглушки: для сборки к базе подключаться не нужно
+      DATABASE_URL: postgresql://user:pass@localhost:5432/db
+      AUTH_SECRET: ci-dummy-secret
+      NEXTAUTH_SECRET: ci-dummy-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Prisma validate
+        run: npx prisma validate
+      - name: Type check
+        run: npx prisma generate && npx tsc --noEmit
+      - name: Build
+        run: npm run build
