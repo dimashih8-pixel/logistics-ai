@@ -6,5 +6,7 @@ export default createMiddleware({
 });
  
 export const config = {
-  matcher: ['/', '/(uk|ru|en)/:path*']
+  matcher: [
+    '/((?!api|_next/static|_next/image|favicon.ico|uk/dashboard/search-cargo|ru/dashboard/search-cargo|en/dashboard/search-cargo).*)',
+  ],
 };
