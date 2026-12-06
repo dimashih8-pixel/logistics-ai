@@ -3,40 +3,90 @@ import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { BODY_TYPES } from "../../../../lib/labels";
+
+const CATEGORIES: [string, string][] = [
+  ["GENERAL", "Звичайний"],
+  ["PALLETIZED", "На палетах"],
+  ["BULK", "Сипучий"],
+  ["METAL", "Метал"],
+  ["LIQUID", "Рідкий"],
+  ["PERISHABLE", "Швидкопсувний"],
+  ["FROZEN", "Заморожений"],
+  ["FRAGILE", "Крихкий"],
+  ["OVERSIZED", "Негабаритний"],
+  ["CONTAINER", "Контейнер"],
+  ["VEHICLES", "Транспортні засоби"],
+  ["LIVESTOCK", "Тварини"],
+  ["DANGEROUS", "Небезпечний (ADR)"],
+  ["OTHER", "Інше"],
+];
+
+// Типи кузова і категорії, для яких показуємо температурний режим
+const TEMP_BODIES = ["REEFER", "ISOTHERM"];
+const TEMP_CATEGORIES = ["PERISHABLE", "FROZEN"];
+
+const inputCls = "w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition";
+const labelCls = "block text-zinc-400 text-sm mb-2";
 
 export default function CreateCargoPage() {
   const { data: session } = useSession();
   const router = useRouter();
   const [formData, setFormData] = useState({
     fromCity: "",
+    fromAddress: "",
     toCity: "",
+    toAddress: "",
     title: "",
+    category: "GENERAL",
     weightKg: "",
     volumeM3: "",
     lengthM: "",
     widthM: "",
     heightM: "",
+    pallets: "",
+    tempMin: "",
+    tempMax: "",
+    requirements: "",
     bodyType: "TENT",
-    distanceKm: "",    // Добавили
-    pricePerKm: "",    // Добавили
+    mode: "QUICK",
+    distanceKm: "",
+    pricePerKm: "",
     priceOffered: "",
     loadingDate: "",
     notes: "",
     contactPhone: "",
   });
+  const [showMore, setShowMore] = useState(false);
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const set = (field: keyof typeof formData) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+      setFormData((f) => ({ ...f, [field]: e.target.value }));
+
+  const needsTemp = TEMP_BODIES.includes(formData.bodyType) || TEMP_CATEGORIES.includes(formData.category);
+  const showPallets = formData.category === "PALLETIZED" || showMore;
+  const isDangerous = formData.category === "DANGEROUS";
+  const calculatedPrice = Math.round(Number(formData.distanceKm) * Number(formData.pricePerKm)) || 0;
+
+  const setCategory = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const category = e.target.value;
+    // Небезпечний вантаж — лише з документами
+    setFormData((f) => ({ ...f, category, mode: category === "DANGEROUS" ? "DOCUMENTS" : f.mode }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session?.user?.id) return;
+    setError("");
+    setSending(true);
 
-    // Считаем итоговую цену перед отправкой
-    const calculatedPrice = Number(formData.distanceKm) * Number(formData.pricePerKm);
-    
-    // Формируем данные для отправки
     const dataToSend = {
       ...formData,
-      priceOffered: calculatedPrice > 0 ? Math.round(calculatedPrice) : formData.priceOffered,
+      // Температуру не надсилаємо, якщо поле приховане
+      tempMin: needsTemp ? formData.tempMin : "",
+      tempMax: needsTemp ? formData.tempMax : "",
     };
 
     const res = await fetch("/api/cargos", {
@@ -45,152 +95,204 @@ export default function CreateCargoPage() {
       body: JSON.stringify(dataToSend),
     });
 
+    setSending(false);
     if (res.ok) {
-      router.push("/uk/dashboard"); 
+      router.push("/uk/dashboard/my-cargos");
     } else {
-      const data = await res.json();
-      setError(data.error);
+      const data = await res.json().catch(() => ({}));
+      setError(data.error || "Помилка створення вантажу");
     }
   };
 
   return (
     <div className="min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
-      <div className="max-w-4xl mx-auto bg-zinc-900 p-8 rounded-3xl shadow-2xl border border-zinc-800">
+      <div className="max-w-4xl mx-auto bg-zinc-900 p-6 md:p-8 rounded-3xl shadow-2xl border border-zinc-800">
         <div className="flex justify-between items-center mb-8 border-b border-zinc-800 pb-4">
           <h1 className="text-3xl font-bold text-white">Створити вантаж</h1>
           <Link href="/uk/dashboard" className="text-zinc-400 hover:text-white transition">← Назад</Link>
         </div>
-        
-        {error && <p className="text-red-500 mb-4 text-center">{error}</p>}
-        
+
         <form onSubmit={handleSubmit} className="space-y-8">
-          
-          {/* Блок 1: Маршрут */}
+          {/* Режим оформлення */}
           <div>
-            <h2 className="text-xl font-bold text-blue-400 mb-4 flex items-center gap-2">📍 Маршрут та дата</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2">Звідки (Місто)</label>
-                <input type="text" placeholder="Київ" required onChange={(e) => setFormData({...formData, fromCity: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
-              </div>
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2">Куди (Місто)</label>
-                <input type="text" placeholder="Полтава" required onChange={(e) => setFormData({...formData, toCity: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
-              </div>
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2">Дата завантаження</label>
-                <input type="date" required onChange={(e) => setFormData({...formData, loadingDate: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                disabled={isDangerous}
+                onClick={() => setFormData((f) => ({ ...f, mode: "QUICK" }))}
+                className={`p-4 rounded-2xl border text-left transition disabled:opacity-40 ${formData.mode === "QUICK" ? "border-blue-500 bg-blue-600/10" : "border-zinc-700 hover:border-zinc-500"}`}
+              >
+                <p className="text-white font-bold">⚡ Швидке перевезення</p>
+                <p className="text-zinc-400 text-sm">Лише потрібні поля, без документів і анкет</p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormData((f) => ({ ...f, mode: "DOCUMENTS" }))}
+                className={`p-4 rounded-2xl border text-left transition ${formData.mode === "DOCUMENTS" ? "border-blue-500 bg-blue-600/10" : "border-zinc-700 hover:border-zinc-500"}`}
+              >
+                <p className="text-white font-bold">📄 Оформлення з документами</p>
+                <p className="text-zinc-400 text-sm">Договір, ТТН, рахунок, акт, КЕП</p>
+              </button>
             </div>
+            {formData.mode === "DOCUMENTS" && (
+              <p className="text-yellow-400 text-sm mt-3">
+                Режим буде позначено у вантажі. Завантаження і підписання документів на сайті ще не підключено — це наступний етап.
+              </p>
+            )}
+            {isDangerous && (
+              <p className="text-red-400 text-sm mt-3">
+                ⚠️ Небезпечний вантаж (ADR) перевозиться лише з супровідними документами і водієм з допуском ADR, тому швидкий режим недоступний.
+              </p>
+            )}
+            {formData.category === "LIVESTOCK" && (
+              <p className="text-yellow-400 text-sm mt-3">
+                ⚠️ Для перевезення тварин потрібні ветеринарні супровідні документи.
+              </p>
+            )}
           </div>
 
-          {/* Блок 2: Характеристики вантажу */}
+          {/* Маршрут */}
           <div>
-            <h2 className="text-xl font-bold text-blue-400 mb-4 flex items-center gap-2">📦 Характеристики вантажу</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2">Опис вантажу</label>
-                <input type="text" placeholder="Паллети з побутовою технікою" required onChange={(e) => setFormData({...formData, title: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
-              </div>
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2">Потрібен транспорт</label>
-                <select onChange={(e) => setFormData({...formData, bodyType: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition">
-                  <option value="TENT">Тент</option>
-                  <option value="ISOTHERM">Ізотерм</option>
-                  <option value="REEFER">Рефрижератор</option>
-                  <option value="FLATBED">Бортова</option>
-                  <option value="TIPPER">Самоскид</option>
-                  <option value="VAN">Фургон</option>
-                  <option value="CONTAINER">Контейнеровоз</option>
-                  <option value="TRAWLER">Трал</option>
-                  <option value="TIMBER">Лісовоз</option>
-                  <option value="GRAIN">Зерновоз</option>
-                  <option value="GRAIN_TIPPER">Зерновоз-самоскид</option>
-                  <option value="TANKER_GAS">Цистерна газова</option>
-                  <option value="TANKER_FOOD">Цистерна харчова</option>
-                  <option value="TANKER_CHEM">Цистерна хім.</option>
-                  <option value="CEMENT">Цементовоз</option>
-                  <option value="POULTRY">Птахівоз</option>
-                  <option value="LIVESTOCK">Скотовоз</option>
-                  <option value="CAR_CARRIER">Автовоз</option>
-                  <option value="BUS">Автобус</option>
-                  <option value="MANIPULATOR">Маніпулятор</option>
-                  <option value="PLATFORM">Платформа</option>
-                  <option value="OTHER">Інше</option>
-                </select>
-              </div>
-            </div>
-            
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2">Вага (кг)</label>
-                <input type="number" placeholder="20000" required onChange={(e) => setFormData({...formData, weightKg: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
-              </div>
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2">Об'єм (м³)</label>
-                <input type="number" placeholder="82" onChange={(e) => setFormData({...formData, volumeM3: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
-              </div>
-              <div className="col-span-2">
-                 <label className="block text-zinc-400 text-sm mb-2">Габарити (Д х Ш х В) м</label>
-                 <div className="flex gap-2">
-                   <input type="number" step="0.1" placeholder="Д" onChange={(e) => setFormData({...formData, lengthM: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
-                   <input type="number" step="0.1" placeholder="Ш" onChange={(e) => setFormData({...formData, widthM: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
-                   <input type="number" step="0.1" placeholder="В" onChange={(e) => setFormData({...formData, heightM: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
-                 </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Блок 3: Оплата та додатково */}
-          <div>
-            <h2 className="text-xl font-bold text-blue-400 mb-4 flex items-center gap-2">💰 Умови та коментар</h2>
-            
-            {/* Автоматический расчет цены */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2">Відстань (км)</label>
-                <input 
-                  type="number" 
-                  placeholder="Наприклад: 350" 
-                  onChange={(e) => setFormData({...formData, distanceKm: e.target.value})} 
-                  className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" 
-                />
-              </div>
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2">Ціна за 1 км (грн)</label>
-                <input 
-                  type="number" 
-                  placeholder="Наприклад: 30" 
-                  onChange={(e) => setFormData({...formData, pricePerKm: e.target.value})} 
-                  className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" 
-                />
-              </div>
-              <div>
-                <label className="block text-zinc-400 text-sm mb-2 text-green-400">Розрахункова ціна (грн)</label>
-                <input 
-                  type="number" 
-                  readOnly 
-                  value={(Number(formData.distanceKm) * Number(formData.pricePerKm)) || ""} 
-                  placeholder="Автоматично" 
-                  className="w-full p-3 bg-zinc-800 text-green-400 font-bold rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition cursor-not-allowed" 
-                />
-              </div>
-            </div>
-
+            <h2 className="text-xl font-bold text-blue-400 mb-4">📍 Маршрут та дата</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-zinc-400 text-sm mb-2">Контактний телефон</label>
-                <input type="tel" placeholder="+380 (99) 123-45-67" required onChange={(e) => setFormData({...formData, contactPhone: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
+                <label className={labelCls}>Звідки (місто)</label>
+                <input type="text" placeholder="Київ" required value={formData.fromCity} onChange={set("fromCity")} className={inputCls} />
               </div>
               <div>
-                <label className="block text-zinc-400 text-sm mb-2">Додаткова інформація</label>
-                <input type="text" placeholder="Гідроборт, бічне завантаження..." onChange={(e) => setFormData({...formData, notes: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
+                <label className={labelCls}>Адреса завантаження</label>
+                <input type="text" placeholder="вул. Промислова, 5" required value={formData.fromAddress} onChange={set("fromAddress")} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Куди (місто)</label>
+                <input type="text" placeholder="Полтава" required value={formData.toCity} onChange={set("toCity")} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Адреса розвантаження</label>
+                <input type="text" placeholder="вул. Зіньківська, 12" required value={formData.toAddress} onChange={set("toAddress")} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Дата завантаження</label>
+                <input type="date" required value={formData.loadingDate} onChange={set("loadingDate")} className={inputCls} />
               </div>
             </div>
           </div>
-          
-          <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)] mt-6">
-            Опублікувати вантаж
+
+          {/* Вантаж */}
+          <div>
+            <h2 className="text-xl font-bold text-blue-400 mb-4">📦 Вантаж</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div className="md:col-span-2">
+                <label className={labelCls}>Опис вантажу</label>
+                <input type="text" placeholder="Гумові вироби на палетах" required value={formData.title} onChange={set("title")} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Тип вантажу</label>
+                <select value={formData.category} onChange={setCategory} className={inputCls}>
+                  {CATEGORIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Потрібен транспорт</label>
+                <select value={formData.bodyType} onChange={set("bodyType")} className={inputCls}>
+                  {BODY_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className={labelCls}>Вага (кг)</label>
+                <input type="number" min="1" placeholder="20000" required value={formData.weightKg} onChange={set("weightKg")} className={inputCls} />
+              </div>
+              {showPallets && (
+                <div>
+                  <label className={labelCls}>Кількість палет</label>
+                  <input type="number" min="1" placeholder="33" value={formData.pallets} onChange={set("pallets")} className={inputCls} />
+                </div>
+              )}
+            </div>
+
+            {needsTemp && (
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                  <label className={labelCls}>Температура від (°C)</label>
+                  <input type="number" step="1" placeholder="+2" value={formData.tempMin} onChange={set("tempMin")} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls}>Температура до (°C)</label>
+                  <input type="number" step="1" placeholder="+6" value={formData.tempMax} onChange={set("tempMax")} className={inputCls} />
+                </div>
+              </div>
+            )}
+
+            <button type="button" onClick={() => setShowMore((v) => !v)} className="text-blue-400 text-sm hover:underline">
+              {showMore ? "− Сховати додаткові параметри" : "+ Об'єм, габарити, палети, особливі вимоги"}
+            </button>
+
+            {showMore && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+                <div>
+                  <label className={labelCls}>Об'єм (м³)</label>
+                  <input type="number" step="0.1" placeholder="82" value={formData.volumeM3} onChange={set("volumeM3")} className={inputCls} />
+                </div>
+                <div className="col-span-1 md:col-span-3">
+                  <label className={labelCls}>Габарити (Д × Ш × В), м</label>
+                  <div className="flex gap-2">
+                    <input type="number" step="0.1" placeholder="Д" value={formData.lengthM} onChange={set("lengthM")} className={inputCls} />
+                    <input type="number" step="0.1" placeholder="Ш" value={formData.widthM} onChange={set("widthM")} className={inputCls} />
+                    <input type="number" step="0.1" placeholder="В" value={formData.heightM} onChange={set("heightM")} className={inputCls} />
+                  </div>
+                </div>
+                <div className="col-span-2 md:col-span-4">
+                  <label className={labelCls}>Особливі вимоги</label>
+                  <input type="text" placeholder="Гідроборт, бічне завантаження, ремні..." value={formData.requirements} onChange={set("requirements")} className={inputCls} />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Ціна і контакти */}
+          <div>
+            <h2 className="text-xl font-bold text-blue-400 mb-4">💰 Ціна та контакти</h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
+              <div>
+                <label className={labelCls}>Відстань (км)</label>
+                <input type="number" placeholder="350" value={formData.distanceKm} onChange={set("distanceKm")} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Ціна за 1 км (грн)</label>
+                <input type="number" placeholder="30" value={formData.pricePerKm} onChange={set("pricePerKm")} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Ціна за перевезення (грн)</label>
+                <input type="number" min="1" placeholder="22000" required value={formData.priceOffered} onChange={set("priceOffered")} className={`${inputCls} font-bold text-green-400`} />
+              </div>
+            </div>
+            {calculatedPrice > 0 && String(calculatedPrice) !== formData.priceOffered && (
+              <button
+                type="button"
+                onClick={() => setFormData((f) => ({ ...f, priceOffered: String(calculatedPrice) }))}
+                className="text-green-400 text-sm hover:underline mb-4"
+              >
+                Підставити розрахунок: {calculatedPrice} грн
+              </button>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+              <div>
+                <label className={labelCls}>Контактний телефон</label>
+                <input type="tel" placeholder="+380 (99) 123-45-67" required value={formData.contactPhone} onChange={set("contactPhone")} className={inputCls} />
+                <p className="text-zinc-500 text-xs mt-1">Перевізник побачить номер після підтвердження замовлення.</p>
+              </div>
+              <div>
+                <label className={labelCls}>Коментар</label>
+                <input type="text" placeholder="Завантаження з 8:00, є рампа" value={formData.notes} onChange={set("notes")} className={inputCls} />
+              </div>
+            </div>
+          </div>
+
+          {error && <p className="text-red-500 text-center">{error}</p>}
+
+          <button type="submit" disabled={sending} className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold py-4 rounded-xl transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)]">
+            {sending ? "Публікуємо..." : "Опублікувати вантаж"}
           </button>
         </form>
       </div>

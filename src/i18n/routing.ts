@@ -1,4 +1,5 @@
-export const locales = ["uk", "ru", "en"] as const;
+// Сайт поки лише українською. Щоб додати мову — допиши її сюди і в messages/<мова>.json
+export const locales = ["uk"] as const;
 export type Locale = (typeof locales)[number];
 export const defaultLocale: Locale = "uk";
 

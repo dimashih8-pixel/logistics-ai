@@ -11,22 +11,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     const cargo = await prisma.cargo.findUnique({
       where: { id },
-      // Раньше тут было customer: true — вместе с хешем пароля и email
-      include: { customer: { select: { name: true } } },
+      include: {
+        customer: { select: { name: true } },
+        order: { select: { id: true, status: true, carrierId: true } },
+      },
     });
     if (!cargo) return notFound();
 
     const isOwner = user?.id === cargo.customerId;
+    if (isOwner) return NextResponse.json(cargo);
 
-    // Неопубликованный груз видит только владелец
-    if (cargo.status !== "PUBLISHED" && !isOwner) return notFound();
+    // Неопубліковані вантажі бачить лише власник
+    if (cargo.status !== "PUBLISHED") return notFound();
 
-    // Гостям — без цены и телефона
-    if (!user) {
-      return NextResponse.json({ ...cargo, priceOffered: null, pricePerKm: null, contactPhone: null });
-    }
-
-    return NextResponse.json(cargo);
+    // Іншим — без телефону (він відкривається після підтвердження) і без даних замовлення
+    const { contactPhone, order, ...rest } = cargo;
+    if (!user) return NextResponse.json({ ...rest, contactPhone: null, priceOffered: null, pricePerKm: null });
+    return NextResponse.json({ ...rest, contactPhone: null });
   } catch (error) {
     return serverError("Ошибка получения груза:", error);
   }

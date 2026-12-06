@@ -4,6 +4,7 @@ import {
   getCurrentUser, unauthorized, forbidden, notFound, conflict, validationError, serverError,
 } from "../../../../lib/api";
 import { orderStatusSchema } from "../../../../lib/validation";
+import { TRANSITIONS, isConfirmedStage } from "../../../../lib/orderStatus";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -17,24 +18,35 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         cargo: true,
         customer: { select: { name: true, phone: true } },
         carrier: { select: { name: true, phone: true } },
+        events: { orderBy: { createdAt: "asc" } },
       },
     });
-    // Чужой заказ — как будто его нет
+    // Чуже замовлення — наче його немає
     if (!order || (order.customerId !== user.id && order.carrierId !== user.id)) return notFound();
 
-    return NextResponse.json(order);
+    const vehicle = order.vehicleId
+      ? await prisma.vehicle.findUnique({
+          where: { id: order.vehicleId },
+          select: { type: true, plateNumber: true, capacityKg: true },
+        })
+      : null;
+
+    // Контакти відкриваються лише після підтвердження перевізником
+    const open = isConfirmedStage(order.status);
+    return NextResponse.json({
+      ...order,
+      vehicle,
+      contactsOpen: open,
+      cargo: { ...order.cargo, contactPhone: open ? order.cargo.contactPhone : null },
+      customer: { name: order.customer.name, phone: open ? order.customer.phone : null },
+      carrier: { name: order.carrier.name, phone: open ? order.carrier.phone : null },
+    });
   } catch (error) {
     return serverError("Помилка отримання замовлення:", error);
   }
 }
 
-// Кто и из какого статуса может перевести заказ
-const TRANSITIONS = {
-  IN_TRANSIT: { from: "CONFIRMED", by: "carrier" },
-  DELIVERED: { from: "IN_TRANSIT", by: "carrier" },
-  COMPLETED: { from: "DELIVERED", by: "customer" },
-} as const;
-
+// Перехід на наступний етап (правила — у lib/orderStatus.ts)
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await getCurrentUser();
@@ -42,38 +54,48 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
     const parsed = orderStatusSchema.safeParse(await req.json());
     if (!parsed.success) return validationError(parsed.error);
-    const status = parsed.data.status;
+    const { status, note } = parsed.data;
 
     const { id } = await params;
     const order = await prisma.order.findUnique({ where: { id } });
     if (!order || (order.customerId !== user.id && order.carrierId !== user.id)) return notFound();
 
     const rule = TRANSITIONS[status];
-    const actorId = rule.by === "carrier" ? order.carrierId : order.customerId;
-    if (actorId !== user.id) return forbidden("Цю дію виконує інша сторона замовлення");
-    if (order.status !== rule.from) return conflict("Неможливо змінити статус з поточного");
+    const side = order.carrierId === user.id ? "carrier" : "customer";
+    if (rule.by !== "any" && rule.by !== side) return forbidden("Цю дію виконує інша сторона замовлення");
+    if (!rule.from.includes(order.status)) return conflict("Неможливо змінити статус з поточного");
 
     const updated = await prisma.$transaction(async (tx) => {
-      const o = await tx.order.update({
-        where: { id },
+      // Умова по старому статусу — щоб два однакові кліки не провели перехід двічі
+      const res = await tx.order.updateMany({
+        where: { id, status: order.status },
         data: { status, completedAt: status === "COMPLETED" ? new Date() : undefined },
       });
-      // Статус груза держим в синхроне с заказом
+      if (res.count === 0) return null;
+
+      await tx.orderEvent.create({ data: { orderId: id, status, actorId: user.id, note } });
+      // Статус вантажу тримаємо в синхроні із замовленням
       await tx.cargo.update({ where: { id: order.cargoId }, data: { status } });
 
-      // Машина освобождается после доставки — раньше она оставалась "занятой" навсегда
+      // Машина звільняється, коли замовник підтвердив отримання
       if (status === "DELIVERED") {
-        const accepted = await tx.offer.findFirst({
-          where: { cargoId: order.cargoId, status: "accepted" },
-          select: { vehicleId: true },
-        });
-        if (accepted?.vehicleId) {
-          await tx.vehicle.update({ where: { id: accepted.vehicleId }, data: { isAvailable: true } });
+        let vehicleId = order.vehicleId;
+        if (!vehicleId) {
+          // Старі замовлення, створені до появи поля vehicleId
+          const accepted = await tx.offer.findFirst({
+            where: { cargoId: order.cargoId, status: "accepted" },
+            select: { vehicleId: true },
+          });
+          vehicleId = accepted?.vehicleId ?? null;
+        }
+        if (vehicleId) {
+          await tx.vehicle.update({ where: { id: vehicleId }, data: { isAvailable: true } });
         }
       }
-      return o;
+      return tx.order.findUnique({ where: { id } });
     });
 
+    if (!updated) return conflict("Статус вже змінено, оновіть сторінку");
     return NextResponse.json({ message: "Статус оновлено", order: updated });
   } catch (error) {
     return serverError("Помилка оновлення статусу:", error);

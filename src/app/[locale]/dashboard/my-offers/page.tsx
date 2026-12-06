@@ -44,19 +44,28 @@ export default function MyOffersPage() {
                     </h3>
                     <p className="text-zinc-400 text-sm mt-1">{offer.cargo.title}</p>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-sm font-bold ${
+                  <span className={`px-3 py-1 rounded-full text-sm font-bold whitespace-nowrap ${
                     offer.status === "accepted" ? "bg-green-500/20 text-green-400" :
-                    offer.status === "rejected" ? "bg-red-500/20 text-red-400" :
+                    offer.status === "selected" ? "bg-blue-500/20 text-blue-400" :
+                    offer.status === "rejected" || offer.status === "declined" ? "bg-red-500/20 text-red-400" :
                     "bg-yellow-500/20 text-yellow-400"
                   }`}>
-                    {offer.status === "accepted" ? "Прийнято" : offer.status === "rejected" ? "Відхилено" : "На розгляді"}
+                    {offer.status === "accepted" ? "Прийнято" :
+                     offer.status === "selected" ? "Вас обрали" :
+                     offer.status === "declined" ? "Ви відмовилися" :
+                     offer.status === "rejected" ? "Відхилено" : "На розгляді"}
                   </span>
                 </div>
                 <div className="mt-auto pt-4 border-t border-zinc-800 text-sm text-zinc-300">
                   <p>Ваша ціна: <span className="font-bold text-white">{offer.price} грн</span></p>
                   <p>Машина: <span className="font-bold text-white">{offer.vehicle?.plateNumber || "Не вказано"}</span></p>
                   <p>Замовник: <span className="font-bold text-white">{offer.cargo.customer?.name || "Анонім"}</span></p>
-                  <p>Телефон: <span className="text-blue-400">{offer.cargo.customer?.phone || "Не вказано"}</span></p>
+                  <p>Телефон: <span className="text-blue-400">{offer.cargo.contactPhone || offer.cargo.customer?.phone || "🔒 Після підтвердження"}</span></p>
+                  {offer.cargo.order && (
+                    <Link href={`/uk/dashboard/my-orders/${offer.cargo.order.id}`} className="inline-block mt-3 text-blue-400 hover:underline font-bold">
+                      {offer.status === "selected" ? "Підтвердити або відмовитися →" : "Відкрити замовлення →"}
+                    </Link>
+                  )}
                 </div>
               </div>
             ))}
