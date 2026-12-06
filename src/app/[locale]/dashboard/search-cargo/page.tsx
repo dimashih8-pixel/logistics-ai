@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { CargoFilters, CargoFilterState } from "./components/CargoFilters";
+import { bodyTypeLabel } from "../../../../lib/labels";
 
 const initialFilters: CargoFilterState = {
   fromCity: "",
@@ -25,7 +26,6 @@ export default function SearchCargoPage() {
   const [selectedCargo, setSelectedCargo] = useState<any | null>(null);
   const [offerPrice, setOfferPrice] = useState("");
   const [myVehicles, setMyVehicles] = useState<any[]>([]);
-  const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [offerStatus, setOfferStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [offerError, setOfferError] = useState("");
 
@@ -52,11 +52,23 @@ export default function SearchCargoPage() {
         .then(res => res.json())
         .then(data => {
           if (Array.isArray(data)) {
-            setMyVehicles(data.filter((v: any) => v.isAvailable));
+            setMyVehicles(data.filter((v: any) => v.isAvailable && v.status !== "IN_REPAIR"));
           }
         });
     }
   }, [session]);
+
+  // Машину для пропозиції обираємо автоматично: вільна, кузов підходить,
+  // вантажопідйомності вистачає; з кількох — та, що найближча до ваги (менше порожнього місця).
+  const pickVehicle = (cargo: any) => {
+    const suitable = myVehicles
+      .filter((v) => (cargo.bodyType === "OTHER" || v.type === cargo.bodyType) && v.capacityKg >= cargo.weightKg)
+      .sort((a, b) => a.capacityKg - b.capacityKg);
+    return suitable[0] ?? null;
+  };
+  const autoVehicle = selectedCargo ? pickVehicle(selectedCargo) : null;
+
+  const isCarrier = session?.user?.role === "CARRIER";
 
   const filteredCargos = useMemo(() => {
     return cargos.filter((cargo) => {
@@ -87,7 +99,7 @@ export default function SearchCargoPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           cargoId: selectedCargo.id,
-          vehicleId: selectedVehicleId,
+          vehicleId: autoVehicle?.id,
           price: Number(offerPrice),
         }),
       });
@@ -97,7 +109,6 @@ export default function SearchCargoPage() {
         setTimeout(() => {
           setSelectedCargo(null);
           setOfferPrice("");
-          setSelectedVehicleId("");
           setOfferStatus("idle");
         }, 2000);
       } else {
@@ -154,7 +165,7 @@ export default function SearchCargoPage() {
 
                 <div className="mt-auto pt-4 border-t border-zinc-800 grid grid-cols-2 gap-2 text-sm text-zinc-300">
                   <div>⚖️ Вага: <span className="font-bold">{cargo.weightKg} кг</span></div>
-                  <div>🚚 Кузов: <span className="font-bold">{cargo.bodyType}</span></div>
+                  <div>🚚 Кузов: <span className="font-bold">{bodyTypeLabel(cargo.bodyType)}</span></div>
                   <div>📅 Дата: <span className="font-bold">{new Date(cargo.loadingDate).toLocaleDateString('uk-UA')}</span></div>
                   <div>👤 Замовник: <span className="font-bold">{cargo.customer?.name || "Анонім"}</span></div>
                   
@@ -163,12 +174,18 @@ export default function SearchCargoPage() {
                       <div className="col-span-2 mt-1 text-zinc-500 text-xs">
                         🔒 Контакти замовника відкриються після підтвердження замовлення
                       </div>
-                      <button
-                        onClick={() => setSelectedCargo(cargo)}
-                        className="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-xl transition-all col-span-2"
-                      >
-                        Запропонувати ціну
-                      </button>
+                      {cargo.customerId === session.user?.id ? (
+                        <p className="mt-4 col-span-2 text-center text-zinc-500 text-sm">Це ваш вантаж</p>
+                      ) : isCarrier ? (
+                        <button
+                          onClick={() => setSelectedCargo(cargo)}
+                          className="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-xl transition-all col-span-2"
+                        >
+                          Запропонувати ціну
+                        </button>
+                      ) : (
+                        <p className="mt-4 col-span-2 text-center text-zinc-500 text-sm">Пропонувати ціну можуть лише перевізники</p>
+                      )}
                     </>
                   ) : (
                     <div className="col-span-2 mt-2 text-center text-zinc-500 text-xs">
@@ -211,26 +228,18 @@ export default function SearchCargoPage() {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-zinc-300 mb-2">Яка машина поїде?</label>
-                  {myVehicles.length === 0 ? (
-                    <div className="text-red-400 text-sm p-2 bg-red-400/10 rounded">
-                      У вас немає вільних машин. Додайте машину.
-                    </div>
+                <div className="text-sm">
+                  {autoVehicle ? (
+                    <p className="text-zinc-300">
+                      🚚 Поїде: <span className="font-bold text-white">{autoVehicle.plateNumber || bodyTypeLabel(autoVehicle.type)}</span>
+                      {" "}({bodyTypeLabel(autoVehicle.type)}, {autoVehicle.capacityKg} кг)
+                    </p>
                   ) : (
-                    <select 
-                      required
-                      value={selectedVehicleId}
-                      onChange={(e) => setSelectedVehicleId(e.target.value)}
-                      className="w-full p-3 bg-zinc-800 text-white rounded-lg border border-zinc-700 focus:ring-2 focus:ring-blue-500 outline-none"
-                    >
-                      <option value="">Оберіть машину</option>
-                      {myVehicles.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.plateNumber || v.type} ({v.capacityKg} кг)
-                        </option>
-                      ))}
-                    </select>
+                    <div className="text-red-400 p-2 bg-red-400/10 rounded">
+                      {myVehicles.length === 0
+                        ? "У вас немає вільних машин. Додайте машину або поверніть її з ремонту."
+                        : `Немає вільної машини з кузовом «${bodyTypeLabel(selectedCargo.bodyType)}» і вантажопідйомністю від ${selectedCargo.weightKg} кг.`}
+                    </div>
                   )}
                 </div>
 
@@ -238,7 +247,7 @@ export default function SearchCargoPage() {
 
                 <button 
                   type="submit" 
-                  disabled={offerStatus === "loading" || myVehicles.length === 0} 
+                  disabled={offerStatus === "loading" || !autoVehicle} 
                   className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold py-3 rounded-lg transition mt-2"
                 >
                   {offerStatus === "loading" ? "Відправка..." : "Відправити пропозицію"}

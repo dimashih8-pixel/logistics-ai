@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 
@@ -7,29 +7,26 @@ export default function NotificationsPage() {
   const { data: session } = useSession();
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
 
+  // Звук тут не граємо: ним керує Navbar — один раз на кожне нове сповіщення
   useEffect(() => {
-    audioRef.current = new Audio("/notification.mp3");
+    if (!session?.user?.id) return;
+    const fetchNotifications = () => {
+      fetch("/api/notifications")
+        .then((res) => res.json())
+        .then((data) => {
+          if (Array.isArray(data)) setNotifications(data);
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false));
+    };
 
-    if (session?.user?.id) {
-      const fetchNotifications = () => {
-        fetch("/api/notifications")
-          .then((res) => res.json())
-          .then((data) => {
-            if (Array.isArray(data)) {
-              if (data.length > notifications.length) {
-                audioRef.current?.play().catch(() => {});
-              }
-              setNotifications(data);
-            }
-            setLoading(false);
-          });
-      };
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 15000);
+    return () => clearInterval(interval);
+  }, [session?.user?.id]);
 
-      fetchNotifications();
-      const interval = setInterval(fetchNotifications, 15000);
-      return () => clearInterval(interval);
+  return () => clearInterval(interval);
     }
   }, [session, notifications.length]);
 

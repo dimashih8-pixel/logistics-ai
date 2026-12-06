@@ -3,31 +3,7 @@ import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-
-const BODY_TYPES: [string, string][] = [
-  ["TENT", "Тент"],
-  ["ISOTHERM", "Ізотерм"],
-  ["REEFER", "Рефрижератор"],
-  ["FLATBED", "Бортова"],
-  ["TIPPER", "Самоскид"],
-  ["VAN", "Фургон"],
-  ["CONTAINER", "Контейнеровоз"],
-  ["TRAWLER", "Трал"],
-  ["TIMBER", "Лісовоз"],
-  ["GRAIN", "Зерновоз"],
-  ["GRAIN_TIPPER", "Зерновоз-самоскид"],
-  ["TANKER_GAS", "Цистерна газова"],
-  ["TANKER_FOOD", "Цистерна харчова"],
-  ["TANKER_CHEM", "Цистерна хім."],
-  ["CEMENT", "Цементовоз"],
-  ["POULTRY", "Птахівоз"],
-  ["LIVESTOCK", "Скотовоз"],
-  ["CAR_CARRIER", "Автовоз"],
-  ["BUS", "Автобус"],
-  ["MANIPULATOR", "Маніпулятор"],
-  ["PLATFORM", "Платформа"],
-  ["OTHER", "Інше"],
-];
+import { BODY_TYPES } from "../../../../lib/labels";
 
 const CATEGORIES: [string, string][] = [
   ["GENERAL", "Звичайний"],
