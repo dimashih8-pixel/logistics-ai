@@ -143,7 +143,10 @@ export default function SearchCargoPage() {
                     <p className="text-zinc-400 text-sm mt-1">{cargo.title}</p>
                   </div>
                   <span className="px-3 py-1 bg-blue-600/20 text-blue-400 rounded-full text-sm font-bold">
-                    {cargo.priceOffered ? `${cargo.priceOffered} грн` : "За домовленістю"}
+                    {session 
+                      ? (cargo.priceOffered ? `${cargo.priceOffered} грн` : "За домовленістю")
+                      : "Ціна прихована"
+                    }
                   </span>
                 </div>
 
@@ -152,17 +155,25 @@ export default function SearchCargoPage() {
                   <div>🚚 Кузов: <span className="font-bold">{cargo.bodyType}</span></div>
                   <div>📅 Дата: <span className="font-bold">{new Date(cargo.loadingDate).toLocaleDateString('uk-UA')}</span></div>
                   <div>👤 Замовник: <span className="font-bold">{cargo.customer?.name || "Анонім"}</span></div>
-                  <div className="col-span-2 mt-1 text-blue-400 font-bold">
-                    📞 {cargo.contactPhone || "Телефон не вказано"}
-                  </div>
+                  
+                  {session ? (
+                    <>
+                      <div className="col-span-2 mt-1 text-blue-400 font-bold">
+                        📞 {cargo.contactPhone || "Телефон не вказано"}
+                      </div>
+                      <button
+                        onClick={() => setSelectedCargo(cargo)}
+                        className="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-xl transition-all col-span-2"
+                      >
+                        Запропонувати ціну
+                      </button>
+                    </>
+                  ) : (
+                    <div className="col-span-2 mt-2 text-center text-zinc-500 text-xs">
+                      <p>📞 Контакти та можливість запропонувати ціну доступні після <a href="/uk/login" className="text-blue-400 underline">входу</a> або <a href="/uk/register" className="text-blue-400 underline">реєстрації</a>.</p>
+                    </div>
+                  )}
                 </div>
-
-                <button
-                  onClick={() => setSelectedCargo(cargo)}
-                  className="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-xl transition-all"
-                >
-                  Запропонувати ціну
-                </button>
               </div>
             ))}
           </div>
