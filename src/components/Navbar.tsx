@@ -68,10 +68,6 @@ export function Navbar() {
     };
   }, [userId]);
 
-  return () => clearInterval(interval);
-    }
-  }, [session, notifCount]); // <--- Важно: добавили notifCount, чтобы эффект видел изменение
-
   return (
     <nav className="absolute top-0 w-full z-50 flex justify-between items-center p-6 bg-gradient-to-b from-black/80 to-transparent text-white">
       <div className="text-2xl font-black">

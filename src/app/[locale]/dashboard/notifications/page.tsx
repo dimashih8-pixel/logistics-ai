@@ -26,10 +26,6 @@ export default function NotificationsPage() {
     return () => clearInterval(interval);
   }, [session?.user?.id]);
 
-  return () => clearInterval(interval);
-    }
-  }, [session, notifications.length]);
-
   return (
     <div className="min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
       <div className="max-w-4xl mx-auto">
