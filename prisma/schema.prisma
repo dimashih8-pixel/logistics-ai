@@ -109,6 +109,7 @@ model Vehicle {
   currentCity   String?
   currentLat    Float?
   currentLng    Float?
+  locationUpdatedAt DateTime?
   isAvailable   Boolean   @default(true)
   notes         String?
   hasGps        Boolean   @default(false)
@@ -157,6 +158,10 @@ model Cargo {
   
   distanceKm    Int?
   pricePerKm    Float?
+  routeHours    Float?          // час у дорозі за маршрутом (якщо є дорожні дані)
+  distanceIsRoad Boolean      @default(false) // true — дорожня відстань, false — по прямій або введена вручну
+  dispatchRadiusKm Int?         // поточний радіус пошуку AI-диспетчера; 0 = вся Україна
+  dispatchedAt  DateTime?       // коли диспетчер востаннє розширював пошук
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -175,8 +180,9 @@ model Offer {
   vehicle       Vehicle?  @relation(fields: [vehicleId], references: [id])
   
   price         Int
-  distanceKm    Float?
+  distanceKm    Float?          // від машини до місця завантаження
   etaHours      Float?
+  distanceIsRoad Boolean      @default(false)
   score         Float?
   status        String    @default("pending")
   isDemo        Boolean   @default(false)
@@ -264,7 +270,11 @@ model CargoNotification {
   carrierId     String
   
   score         Float?
-  distanceKm    Float?
+  distanceKm    Float?          // від машини перевізника до місця завантаження
+  etaHours      Float?
+  distanceIsRoad Boolean    @default(false)
+  vehicleId     String?
+  radiusKm      Int?            // в якому радіусі знайдено (0 = вся Україна)
   status        String    @default("pending") // pending, viewed, accepted, declined, expired
   isPreMatch    Boolean   @default(false)
   expiresAt     DateTime
@@ -281,4 +291,13 @@ model CityFilter {
   lat           Float?
   lng           Float?
   radiusKm      Int?
+}
+// Кеш геокодування: назва міста/адреси -> координати (щоб не питати OpenStreetMap повторно)
+model GeoCache {
+  id            String    @id @default(cuid())
+  query         String    @unique
+  lat           Float
+  lng           Float
+  label         String?
+  createdAt     DateTime  @default(now())
 }

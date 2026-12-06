@@ -42,6 +42,21 @@ export default function MyVehiclesPage() {
     }
   };
 
+  // Де зараз машина — від цього залежить пошук вантажів за радіусом
+  const changeLocation = async (id: string, current?: string | null) => {
+    const city = window.prompt("Де зараз машина? Місто або село:", current || "");
+    if (!city || !city.trim()) return;
+    const res = await fetch("/api/vehicles", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vehicleId: id, currentCity: city.trim() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return alert(data.error || "Помилка");
+    if (!data.located) alert(data.message);
+    window.location.reload();
+  };
+
   const toggleRepair = async (id: string, currentStatus: string) => {
     const newStatus = currentStatus === "IN_REPAIR" ? "ACTIVE" : "IN_REPAIR";
     const res = await fetch("/api/vehicles", {
@@ -86,7 +101,13 @@ export default function MyVehiclesPage() {
                 
                 <div className="text-xs text-zinc-300 space-y-1.5 mb-4">
                   <p>⚖️ Вантажопідйомність: <span className="font-bold">{v.capacityKg} кг</span></p>
-                  <p>📍 Поточне місто: <span className="font-bold">{v.currentCity || "Не вказано"}</span></p>
+                  <p>
+                    📍 Поточне місто: <span className="font-bold">{v.currentCity || "Не вказано"}</span>{" "}
+                    <button onClick={() => changeLocation(v.id, v.currentCity)} className="text-blue-400 hover:underline">змінити</button>
+                  </p>
+                  {v.currentCity && v.currentLat == null && (
+                    <p className="text-yellow-400">Координати міста не знайдено — диспетчер шукатиме для неї вантажі лише по всій Україні.</p>
+                  )}
                 </div>
 
                 <div className="mt-auto pt-3 border-t border-zinc-800 flex flex-col gap-2">

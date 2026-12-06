@@ -154,6 +154,9 @@ export default function SearchCargoPage() {
                   <div>
                     <h3 className="text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity}</h3>
                     <p className="text-zinc-400 text-sm mt-1">{cargo.title}</p>
+                    {cargo.distanceKm != null && (
+                      <p className="text-zinc-500 text-xs mt-1">📏 {cargo.distanceIsRoad ? "" : "≈ "}{cargo.distanceKm} км{cargo.distanceIsRoad ? " по дорозі" : ""}</p>
+                    )}
                   </div>
                   <span className="px-3 py-1 bg-blue-600/20 text-blue-400 rounded-full text-sm font-bold">
                     {session 

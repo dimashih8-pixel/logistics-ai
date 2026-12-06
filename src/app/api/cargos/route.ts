@@ -4,7 +4,8 @@ import {
   getCurrentUser, unauthorized, forbidden, validationError, serverError,
 } from "../../../lib/api";
 import { cargoCreateSchema } from "../../../lib/validation";
-import { notifyMatchingCarriers } from "../../../lib/matching";
+import { dispatchCargo, ensureCargoCoords } from "../../../lib/matching";
+import { distanceBetween } from "../../../lib/geo";
 
 export async function GET(req: Request) {
   try {
@@ -84,10 +85,22 @@ export async function POST(req: Request) {
       },
     });
 
-    // AI-диспетчер: ошибка подбора не должна ломать создание груза
+    // AI-диспетчер: координати, відстань маршруту і перша розсилка.
+    // Помилка тут не повинна ламати створення вантажу — він уже збережений.
     try {
-      const count = await notifyMatchingCarriers(cargo);
-      console.log(`AI-Диспетчер: уведомлено ${count} перевозчиков по грузу ${cargo.id}`);
+      const located = await ensureCargoCoords(cargo.id);
+      if (located && located.distanceKm == null && located.fromLat != null && located.toLat != null) {
+        const route = await distanceBetween(
+          { lat: located.fromLat, lng: located.fromLng! },
+          { lat: located.toLat, lng: located.toLng! }
+        );
+        await prisma.cargo.update({
+          where: { id: cargo.id },
+          data: { distanceKm: route.km, routeHours: route.hours, distanceIsRoad: route.isRoad },
+        });
+      }
+      const result = await dispatchCargo(cargo.id);
+      console.log(`AI-диспетчер: вантаж ${cargo.id}, радіус ${result.radiusKm}, сповіщено ${result.notified}`);
     } catch (matchError) {
       console.error("Ошибка AI-диспетчера (не критично):", matchError);
     }

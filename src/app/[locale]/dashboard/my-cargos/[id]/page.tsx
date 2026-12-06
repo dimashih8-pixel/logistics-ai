@@ -4,6 +4,11 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { translateStatus } from "../../../../../lib/orderStatus";
 
+const fmtDist = (km: number | null | undefined, road: boolean) =>
+  km == null ? "—" : road ? `${km} км` : `≈ ${km} км`;
+const radiusText = (r: number | null | undefined) =>
+  r == null ? "ще не розпочато" : r === 0 ? "вся Україна" : `до ${r} км від завантаження`;
+
 export default function CargoDetailsPage() {
   const { id } = useParams();
   const router = useRouter();
@@ -70,6 +75,19 @@ export default function CargoDetailsPage() {
           </p>
           <p className="text-zinc-400">Ваша ціна: {cargo.priceOffered ? `${cargo.priceOffered} грн` : "не вказана"}</p>
           <p className="text-zinc-400">Статус: <span className="text-yellow-400 font-bold">{translateStatus(cargo.status)}</span></p>
+          {cargo.distanceKm != null && (
+            <p className="text-zinc-400">
+              Маршрут: {fmtDist(cargo.distanceKm, cargo.distanceIsRoad)}{cargo.distanceIsRoad ? " по дорозі" : ""}
+              {cargo.routeHours != null ? `, ≈ ${cargo.routeHours} год у дорозі` : ""}
+            </p>
+          )}
+          {cargo.status === "PUBLISHED" && (
+            <div className="mt-3 p-3 rounded-xl bg-blue-600/10 border border-blue-600/30 text-sm text-blue-200">
+              🤖 AI-диспетчер: пошук машин — {radiusText(cargo.dispatchRadiusKm)}, сповіщено перевізників: {cargo._count?.notifications ?? 0}.
+              {cargo.dispatchRadiusKm !== 0 && " Якщо за 15 хвилин пропозицій не буде, радіус розшириться."}
+              {cargo.fromLat == null && " Координати місця завантаження не знайдено, тому машини шукаємо по всій Україні."}
+            </div>
+          )}
           {cargo.order && (
             <Link href={`/uk/dashboard/my-orders/${cargo.order.id}`} className="inline-block mt-3 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-xl">
               Відкрити замовлення →
@@ -78,6 +96,24 @@ export default function CargoDetailsPage() {
         </div>
 
         <h2 className="text-2xl font-bold text-white mb-4">Пропозиції від перевізників ({offers.length})</h2>
+
+        {(() => {
+          const best = offers.find((o) => o.rec?.best);
+          if (!best || !canChoose) return null;
+          return (
+            <div className="mb-4 p-5 rounded-2xl bg-green-600/10 border border-green-600/40">
+              <p className="text-green-400 font-bold mb-2">
+                🤖 Рекомендація диспетчера: {best.carrier?.name || "перевізник"} — {best.price} грн
+              </p>
+              <ul className="list-disc list-inside text-zinc-300 text-sm space-y-1">
+                {best.rec.reasons.map((r: string) => <li key={r}>{r}</li>)}
+              </ul>
+              <p className="text-zinc-500 text-xs mt-2">
+                Оцінка враховує ціну (45%), відстань до завантаження (20%), надійність (20%) і рейтинг (15%). Остаточний вибір — за вами.
+              </p>
+            </div>
+          );
+        })()}
 
         {offers.length === 0 ? (
           <p className="text-zinc-400">Поки що немає пропозицій.</p>
@@ -89,6 +125,9 @@ export default function CargoDetailsPage() {
                   <th className="p-4">Перевізник</th>
                   <th className="p-4">Машина</th>
                   <th className="p-4">Ціна</th>
+                  <th className="p-4">Відстань до завантаження</th>
+                  <th className="p-4">Прибуття</th>
+                  <th className="p-4">Оцінка</th>
                   <th className="p-4">Рейтинг</th>
                   <th className="p-4">Завершено</th>
                   <th className="p-4">Скасовано</th>
@@ -111,6 +150,15 @@ export default function CargoDetailsPage() {
                         {minPrice === offer.price && !inactive && activeOffers.length > 1 && (
                           <span className="ml-2 text-xs text-green-500">найнижча</span>
                         )}
+                      </td>
+                      <td className="p-4 text-zinc-300 whitespace-nowrap">{fmtDist(offer.distanceKm, offer.distanceIsRoad)}</td>
+                      <td className="p-4 text-zinc-300 whitespace-nowrap">{offer.etaHours != null ? `≈ ${offer.etaHours} год` : "—"}</td>
+                      <td className="p-4 whitespace-nowrap" title={offer.rec?.reasons?.join("\n")}>
+                        {offer.rec ? (
+                          <span className={offer.rec.best ? "text-green-400 font-bold" : "text-zinc-300"}>
+                            {offer.rec.score}/100{offer.rec.best ? " ★" : ""}
+                          </span>
+                        ) : "—"}
                       </td>
                       <td className="p-4 text-zinc-300">{cr?.rating > 0 ? `★ ${cr.rating.toFixed(1)}` : "Немає відгуків"}</td>
                       <td className="p-4 text-zinc-300">{cr?.completedOrders ?? 0}</td>
@@ -145,7 +193,7 @@ export default function CargoDetailsPage() {
           </div>
         )}
         <p className="text-zinc-600 text-xs mt-3">
-          Рейтинг і кількість перевезень рахуються лише з реальних замовлень на платформі. Відстань і час прибуття з'являться разом з AI-диспетчером.
+          Рейтинг і кількість перевезень рахуються лише з реальних замовлень на платформі. «≈ … км» — відстань по прямій (дорожні дані недоступні). Наведіть на оцінку, щоб побачити пояснення.
         </p>
       </div>
 
