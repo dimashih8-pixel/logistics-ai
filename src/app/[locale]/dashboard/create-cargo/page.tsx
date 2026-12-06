@@ -36,8 +36,7 @@ export default function CreateCargoPage() {
     // Формируем данные для отправки
     const dataToSend = {
       ...formData,
-      priceOffered: calculatedPrice > 0 ? calculatedPrice : formData.priceOffered,
-      customerId: session.user.id
+      priceOffered: calculatedPrice > 0 ? Math.round(calculatedPrice) : formData.priceOffered,
     };
 
     const res = await fetch("/api/cargos", {

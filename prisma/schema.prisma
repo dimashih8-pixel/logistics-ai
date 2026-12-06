@@ -104,8 +104,8 @@ model Vehicle {
   hasGps        Boolean   @default(false)
   
   createdAt     DateTime  @default(now())
-  updatedAt     DateTime  ?
-    status        String    @default("ACTIVE") // ACTIVE, IN_REPAIR
+  updatedAt     DateTime? @updatedAt
+  status        String    @default("ACTIVE") // ACTIVE, IN_REPAIR
   
   searchProfiles SearchProfile[]
   offers        Offer[]

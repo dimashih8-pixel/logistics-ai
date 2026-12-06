@@ -10,7 +10,7 @@ export default function DashboardPage() {
   // Загружаем статус из базы при входе
   useEffect(() => {
     if (session?.user?.id) {
-      fetch(`/api/status/get?userId=${session.user.id}`)
+      fetch("/api/status/get")
         .then((res) => res.json())
         .then((data) => setIsOnline(data.isOnline));
     }
@@ -21,7 +21,7 @@ export default function DashboardPage() {
     const res = await fetch("/api/status", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: session.user.id, isOnline: !isOnline }),
+      body: JSON.stringify({ isOnline: !isOnline }),
     });
     if (res.ok) {
       setIsOnline(!isOnline); // Меняем кнопку сразу
@@ -124,10 +124,6 @@ export default function DashboardPage() {
                 href="/uk/dashboard/my-offers"
                 className="relative h-72 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-all duration-500 block group shadow-2xl hover:-translate-y-1 bg-zinc-900"
               >
-                <div 
-                  className="absolute inset-0 bg-cover bg-center opacity-30 group-hover:opacity-60 transition-all duration-700 z-0 group-hover:scale-105"
-                  style={{ backgroundImage: "url('/cargo.jpg')" }} 
-                ></div>
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-transparent z-10"></div>
                 <div className="relative z-20 p-8 h-full flex flex-col justify-end">
                   <h2 className="text-3xl font-bold text-white mb-2 transition-colors group-hover:text-zinc-200">Мої пропозиції</h2>
@@ -139,7 +135,7 @@ export default function DashboardPage() {
                 href="/uk/dashboard/my-vehicles"
                 className="relative h-72 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-all duration-500 block group shadow-2xl hover:-translate-y-1 bg-zinc-900"
               >
-                <img src="/fleet-bg.jpg" alt="Fleet" className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-60 transition-all duration-700 z-0 group-hover:scale-105" />
+                <img src="/fleet-bg.avif" alt="Fleet" className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-60 transition-all duration-700 z-0 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent z-10"></div>
                 <div className="relative z-20 p-8 h-full flex flex-col justify-end">
                   <h2 className="text-3xl font-bold text-white mb-2 transition-colors group-hover:text-zinc-200">Мій автопарк</h2>

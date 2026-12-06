@@ -1,21 +1,23 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/db";
+import { getCurrentUser, unauthorized, forbidden, serverError } from "../../../lib/api";
 
+// Перевозчик включает/выключает "онлайн" — только для себя
 export async function POST(req: Request) {
   try {
-    const { userId, isOnline } = await req.json();
+    const me = await getCurrentUser();
+    if (!me) return unauthorized();
+    if (me.role !== "CARRIER") return forbidden("Статус онлайн — лише для перевізників");
 
-    if (!userId) {
-      return NextResponse.json({ error: "Не вказано ID" }, { status: 400 });
-    }
+    const { isOnline } = await req.json();
 
     const user = await prisma.user.update({
-      where: { id: userId },
-      data: { isOnline: Boolean(isOnline) },
+      where: { id: me.id },
+      data: { isOnline: isOnline === true },
     });
 
     return NextResponse.json({ message: "Статус оновлено", isOnline: user.isOnline });
   } catch (error) {
-    return NextResponse.json({ error: "Помилка сервера" }, { status: 500 });
+    return serverError("Помилка оновлення статусу:", error);
   }
 }

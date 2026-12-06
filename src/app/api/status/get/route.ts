@@ -1,20 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/db";
+import { getCurrentUser, unauthorized, serverError } from "../../../../lib/api";
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
-    const { searchParams } = new URL(req.url);
-    const userId = searchParams.get("userId");
-
-    if (!userId) return NextResponse.json({ error: "Не вказано ID" }, { status: 400 });
+    const me = await getCurrentUser();
+    if (!me) return unauthorized();
 
     const user = await prisma.user.findUnique({
-      where: { id: userId },
+      where: { id: me.id },
       select: { isOnline: true },
     });
 
     return NextResponse.json({ isOnline: user?.isOnline || false });
   } catch (error) {
-    return NextResponse.json({ error: "Помилка" }, { status: 500 });
+    return serverError("Помилка отримання статусу:", error);
   }
 }

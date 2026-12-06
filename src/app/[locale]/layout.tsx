@@ -4,6 +4,8 @@ import "../globals.css";
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { Providers } from '../../components/Providers';
+import { notFound } from 'next/navigation';
+import { isLocale } from '../../i18n/routing';
 
 export const metadata: Metadata = {
   title: "LOGISTICS AI",
@@ -16,7 +18,10 @@ export default async function RootLayout(props: {
 }) {
   const params = await props.params;
   const locale = params.locale;
-  
+
+  // /xx/... с неизвестным языком — 404, а не страница с битой локалью
+  if (!isLocale(locale)) notFound();
+
   setRequestLocale(locale);
   
   const messages = await getMessages();

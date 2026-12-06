@@ -27,6 +27,7 @@ export default function SearchCargoPage() {
   const [myVehicles, setMyVehicles] = useState<any[]>([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [offerStatus, setOfferStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [offerError, setOfferError] = useState("");
 
   useEffect(() => {
     async function fetchCargos() {
@@ -86,7 +87,6 @@ export default function SearchCargoPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           cargoId: selectedCargo.id,
-          carrierId: session.user.id,
           vehicleId: selectedVehicleId,
           price: Number(offerPrice),
         }),
@@ -101,6 +101,8 @@ export default function SearchCargoPage() {
           setOfferStatus("idle");
         }, 2000);
       } else {
+        const data = await res.json().catch(() => ({}));
+        setOfferError(data.error || "");
         setOfferStatus("error");
       }
     } catch (err) {
@@ -232,7 +234,7 @@ export default function SearchCargoPage() {
                   )}
                 </div>
 
-                {offerStatus === "error" && <p className="text-red-500 text-sm">Помилка. Спробуйте ще раз.</p>}
+                {offerStatus === "error" && <p className="text-red-500 text-sm">{offerError || "Помилка. Спробуйте ще раз."}</p>}
 
                 <button 
                   type="submit" 

@@ -48,7 +48,8 @@ export default function OrderDetailsPage() {
     if (res.ok) {
       setOrder({ ...order, status: newStatus });
     } else {
-      alert("Помилка оновлення статусу");
+      const data = await res.json().catch(() => ({}));
+      alert(data.error || "Помилка оновлення статусу");
     }
   };
 

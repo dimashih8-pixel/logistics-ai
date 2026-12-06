@@ -1,98 +1,97 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/db";
+import {
+  getCurrentUser, unauthorized, forbidden, validationError, serverError,
+} from "../../../lib/api";
+import { cargoCreateSchema } from "../../../lib/validation";
+import { notifyMatchingCarriers } from "../../../lib/matching";
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const customerId = searchParams.get("customerId");
+    const user = await getCurrentUser();
 
-    // Создаем объект для поиска
-    const whereClause: any = {};
-    
+    // "Мои грузы" — только свои
     if (customerId) {
-      whereClause.customerId = customerId;
-    } else {
-      whereClause.status = "PUBLISHED"; // Теперь TypeScript не будет ругаться
+      if (!user) return unauthorized();
+      if (customerId !== user.id) return forbidden();
+
+      const cargos = await prisma.cargo.findMany({
+        where: { customerId: user.id },
+        orderBy: { createdAt: "desc" },
+        include: { customer: { select: { name: true } } },
+      });
+      return NextResponse.json(cargos);
     }
 
+    // Публичная биржа: только опубликованные грузы
     const cargos = await prisma.cargo.findMany({
-      where: whereClause,
+      where: { status: "PUBLISHED" },
       orderBy: { createdAt: "desc" },
-      include: { customer: { select: { name: true } } }
+      include: { customer: { select: { name: true } } },
     });
+
+    // Гостям не отдаём цену и телефон — раньше они скрывались только в интерфейсе
+    if (!user) {
+      return NextResponse.json(
+        cargos.map(({ priceOffered, pricePerKm, contactPhone, ...rest }) => ({
+          ...rest,
+          priceOffered: null,
+          pricePerKm: null,
+          contactPhone: null,
+        }))
+      );
+    }
+
     return NextResponse.json(cargos);
   } catch (error) {
-    console.error("Ошибка получения грузов:", error);
-    return NextResponse.json({ error: "Помилка отримання вантажів" }, { status: 500 });
+    return serverError("Ошибка получения грузов:", error);
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const { 
-      customerId, fromCity, toCity, title, weightKg, volumeM3, 
-      lengthM, widthM, heightM, bodyType, distanceKm, pricePerKm, 
-      priceOffered, loadingDate, notes, contactPhone 
-    } = await req.json();
+    const user = await getCurrentUser();
+    if (!user) return unauthorized();
+    if (user.role !== "CUSTOMER") return forbidden("Створювати вантажі можуть лише замовники");
 
-    if (!customerId || !fromCity || !toCity || !title || !weightKg || !bodyType) {
-      return NextResponse.json({ error: "Заповніть всі обов'язкові поля" }, { status: 400 });
-    }
+    const parsed = cargoCreateSchema.safeParse(await req.json());
+    if (!parsed.success) return validationError(parsed.error);
+    const d = parsed.data;
 
-    // 1. Создаем груз
     const cargo = await prisma.cargo.create({
       data: {
-        customerId,
-        fromCity,
-        toCity,
-        title,
-        weightKg: Number(weightKg),
-        volumeM3: volumeM3 ? Number(volumeM3) : null,
-        lengthM: lengthM ? Number(lengthM) : null,
-        widthM: widthM ? Number(widthM) : null,
-        heightM: heightM ? Number(heightM) : null,
-        bodyType,
-        distanceKm: distanceKm ? Number(distanceKm) : null,
-        pricePerKm: pricePerKm ? Number(pricePerKm) : null,
-        priceOffered: priceOffered ? Number(priceOffered) : null,
-        loadingDate: new Date(loadingDate),
-        notes,
-        contactPhone,
+        customerId: user.id, // из сессии, а не из запроса
+        fromCity: d.fromCity,
+        toCity: d.toCity,
+        title: d.title,
+        weightKg: d.weightKg,
+        volumeM3: d.volumeM3 ?? null,
+        lengthM: d.lengthM ?? null,
+        widthM: d.widthM ?? null,
+        heightM: d.heightM ?? null,
+        bodyType: d.bodyType,
+        distanceKm: d.distanceKm !== undefined ? Math.round(d.distanceKm) : null,
+        pricePerKm: d.pricePerKm ?? null,
+        // В базе Int, а с формы может прийти дробное (км × грн/км)
+        priceOffered: d.priceOffered !== undefined ? Math.round(d.priceOffered) : null,
+        loadingDate: d.loadingDate,
+        notes: d.notes,
+        contactPhone: d.contactPhone,
       },
     });
 
-    // 2. AI-ДИСПЕТЧЕР: Ищем подходящие машины прямо здесь
+    // AI-диспетчер: ошибка подбора не должна ломать создание груза
     try {
-      const matchingVehicles = await prisma.vehicle.findMany({
-        where: {
-          isAvailable: true,
-          status: "ACTIVE", // Только активные (не на ремонте)
-          carrier: { isOnline: true, role: "CARRIER" },
-          type: bodyType,
-          capacityKg: { gte: Number(weightKg) },
-        },
-      });
-
-      // Создаем уведомления
-      for (const vehicle of matchingVehicles) {
-        await prisma.cargoNotification.create({
-          data: {
-            cargoId: cargo.id,
-            carrierId: vehicle.carrierId,
-            status: "pending",
-            expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000), // 2 часа
-          },
-        });
-      }
-      console.log(`AI-Диспетчер: найдено ${matchingVehicles.length} машин для груза ${cargo.id}`);
+      const count = await notifyMatchingCarriers(cargo);
+      console.log(`AI-Диспетчер: уведомлено ${count} перевозчиков по грузу ${cargo.id}`);
     } catch (matchError) {
       console.error("Ошибка AI-диспетчера (не критично):", matchError);
-      // Не возвращаем ошибку, груз уже создан
     }
 
     return NextResponse.json({ message: "Вантаж створено", cargo }, { status: 201 });
   } catch (error) {
-    console.error("ОШИБКА СОЗДАНИЯ ГРУЗА:", error); 
-    return NextResponse.json({ error: "Помилка сервера" }, { status: 500 });
+    return serverError("ОШИБКА СОЗДАНИЯ ГРУЗА:", error);
   }
 }

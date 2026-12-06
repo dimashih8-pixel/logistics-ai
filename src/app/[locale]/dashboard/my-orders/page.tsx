@@ -22,7 +22,7 @@ export default function MyOrdersPage() {
 
   useEffect(() => {
     if (session?.user?.id) {
-      fetch(`/api/orders?userId=${session.user.id}`)
+      fetch("/api/orders")
         .then((res) => res.json())
         .then((data) => {
           if (Array.isArray(data)) setOrders(data);
