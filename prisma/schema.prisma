@@ -56,13 +56,22 @@ enum CargoCategory {
 }
 
 enum OrderStatus {
-  PUBLISHED
-  CARRIER_SELECTED
-  CONFIRMED
-  IN_TRANSIT
-  DELIVERED
-  COMPLETED
+  PUBLISHED          // опубліковано
+  CARRIER_SELECTED   // замовник обрав перевізника, чекаємо його відповіді
+  CONFIRMED          // перевізник підтвердив
+  ARRIVED_LOADING    // прибув на завантаження
+  LOADED             // завантажено
+  IN_TRANSIT         // відправився
+  ARRIVED_UNLOADING  // прибув на розвантаження
+  DELIVERED          // замовник підтвердив отримання
+  COMPLETED          // завершено
   CANCELLED
+}
+
+// Швидке перевезення (за замовчуванням) або оформлення з документами
+enum CargoMode {
+  QUICK
+  DOCUMENTS
 }
 
 model User {
@@ -83,6 +92,7 @@ model User {
   ordersAsCustomer Order[] @relation("CustomerOrders")
   ordersAsCarrier  Order[] @relation("CarrierOrders")
   searchProfiles SearchProfile[]
+  messages      Message[]
 }
 
 model Vehicle {
@@ -122,6 +132,8 @@ model Cargo {
   toCity        String
   toLat         Float?
   toLng         Float?
+  fromAddress   String?
+  toAddress     String?
   
   title         String
   category      CargoCategory @default(GENERAL)
@@ -133,6 +145,11 @@ model Cargo {
   bodyType      BodyType
   loadingDate   DateTime
   priceOffered  Int?
+  pallets       Int?
+  tempMin       Float?          // температурний режим, °C (для рефрижератора / ізотерма)
+  tempMax       Float?
+  requirements  String?         // особливі вимоги
+  mode          CargoMode     @default(QUICK)
   status        OrderStatus   @default(PUBLISHED)
   isDemo        Boolean       @default(false)
   notes         String?
@@ -182,10 +199,41 @@ model Order {
   status        OrderStatus @default(CARRIER_SELECTED)
   finalPrice    Int
   isDemo        Boolean     @default(false)
+  offerId       String?
+  vehicleId     String?
   
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   completedAt   DateTime?
+
+  events        OrderEvent[]
+  messages      Message[]
+}
+
+// Історія змін замовлення: хто, коли і на який етап перевів
+model OrderEvent {
+  id            String      @id @default(cuid())
+  orderId       String
+  order         Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status        OrderStatus
+  actorId       String?
+  note          String?
+  createdAt     DateTime    @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+// Чат між замовником і перевізником у межах замовлення
+model Message {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  senderId      String
+  sender        User      @relation(fields: [senderId], references: [id])
+  text          String
+  createdAt     DateTime  @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 model SearchProfile {

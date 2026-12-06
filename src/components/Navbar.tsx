@@ -55,7 +55,7 @@ export function Navbar() {
             </Link>
 
             <Link href="/uk/dashboard" className="text-sm text-gray-300 hover:text-white transition flex items-center">
-              Вы вошли как: <span className="font-bold text-white ml-1">{session.user?.name}</span> 
+              Ви увійшли як: <span className="font-bold text-white ml-1">{session.user?.name}</span> 
               <span className="ml-2 px-2 py-1 bg-blue-600 rounded text-xs">
                 {session.user?.role === "CUSTOMER" ? "Замовник" : "Перевізник"}
               </span>

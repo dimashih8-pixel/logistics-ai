@@ -32,19 +32,13 @@ export async function GET(req: Request) {
       include: { customer: { select: { name: true } } },
     });
 
-    // Гостям не отдаём цену и телефон — раньше они скрывались только в интерфейсе
-    if (!user) {
-      return NextResponse.json(
-        cargos.map(({ priceOffered, pricePerKm, contactPhone, ...rest }) => ({
-          ...rest,
-          priceOffered: null,
-          pricePerKm: null,
-          contactPhone: null,
-        }))
-      );
-    }
-
-    return NextResponse.json(cargos);
+    // Телефон замовника відкривається лише після підтвердження замовлення (див. /api/orders/[id]).
+    // Гостям також не віддаємо ціну.
+    return NextResponse.json(
+      cargos.map(({ contactPhone, ...rest }) =>
+        user ? { ...rest, contactPhone: null } : { ...rest, contactPhone: null, priceOffered: null, pricePerKm: null }
+      )
+    );
   } catch (error) {
     return serverError("Ошибка получения грузов:", error);
   }
@@ -65,7 +59,15 @@ export async function POST(req: Request) {
         customerId: user.id, // из сессии, а не из запроса
         fromCity: d.fromCity,
         toCity: d.toCity,
+        fromAddress: d.fromAddress,
+        toAddress: d.toAddress,
         title: d.title,
+        category: d.category,
+        mode: d.mode,
+        pallets: d.pallets ?? null,
+        tempMin: d.tempMin ?? null,
+        tempMax: d.tempMax ?? null,
+        requirements: d.requirements,
         weightKg: d.weightKg,
         volumeM3: d.volumeM3 ?? null,
         lengthM: d.lengthM ?? null,
@@ -75,7 +77,7 @@ export async function POST(req: Request) {
         distanceKm: d.distanceKm !== undefined ? Math.round(d.distanceKm) : null,
         pricePerKm: d.pricePerKm ?? null,
         // В базе Int, а с формы может прийти дробное (км × грн/км)
-        priceOffered: d.priceOffered !== undefined ? Math.round(d.priceOffered) : null,
+        priceOffered: Math.round(d.priceOffered),
         loadingDate: d.loadingDate,
         notes: d.notes,
         contactPhone: d.contactPhone,

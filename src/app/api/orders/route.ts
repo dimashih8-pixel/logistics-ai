@@ -7,8 +7,9 @@ import { orderCreateSchema } from "../../../lib/validation";
 
 class OrderConflict extends Error {}
 
-// Заказчик принимает предложение -> создаётся заказ.
-// Все данные (перевозчик, машина, цена) берём из самого предложения, а не из запроса.
+// Замовник обирає пропозицію -> замовлення в статусі CARRIER_SELECTED.
+// Підтвердженим воно стає тільки після відповіді перевізника (POST /api/orders/[id]/respond).
+// Перевізник, машина і ціна беруться з самої пропозиції, а не з запиту.
 export async function POST(req: Request) {
   try {
     const user = await getCurrentUser();
@@ -27,46 +28,35 @@ export async function POST(req: Request) {
 
     try {
       const order = await prisma.$transaction(async (tx) => {
-        // Атомарно "забираем" груз: если два запроса придут одновременно,
-        // второй увидит count = 0 и не создаст второй заказ.
+        // Атомарно "забираємо" вантаж: другий одночасний запит отримає count = 0
         const taken = await tx.cargo.updateMany({
           where: { id: offer.cargoId, status: "PUBLISHED" },
-          data: { status: "CONFIRMED" },
+          data: { status: "CARRIER_SELECTED" },
         });
         if (taken.count === 0) throw new OrderConflict("Вантаж вже не доступний");
 
-        if (offer.vehicleId) {
-          const busy = await tx.vehicle.updateMany({
-            where: { id: offer.vehicleId, isAvailable: true },
-            data: { isAvailable: false },
-          });
-          if (busy.count === 0) throw new OrderConflict("Машина перевізника вже зайнята");
-        }
-
-        await tx.offer.updateMany({
-          where: { cargoId: offer.cargoId, id: { not: offer.id } },
-          data: { status: "rejected" },
-        });
-        await tx.offer.update({ where: { id: offer.id }, data: { status: "accepted" } });
-
-        // Уведомления по этому грузу больше не нужны
-        await tx.cargoNotification.updateMany({
-          where: { cargoId: offer.cargoId, status: "pending" },
-          data: { status: "expired" },
-        });
+        await tx.offer.update({ where: { id: offer.id }, data: { status: "selected" } });
 
         return tx.order.create({
           data: {
             cargoId: offer.cargoId,
             customerId: user.id,
             carrierId: offer.carrierId,
+            offerId: offer.id,
+            vehicleId: offer.vehicleId,
             finalPrice: offer.price,
-            status: "CONFIRMED",
+            status: "CARRIER_SELECTED",
+            events: {
+              create: { status: "CARRIER_SELECTED", actorId: user.id, note: "Замовник обрав перевізника" },
+            },
           },
         });
       });
 
-      return NextResponse.json({ message: "Замовлення створено", order }, { status: 201 });
+      return NextResponse.json(
+        { message: "Перевізника обрано. Очікуємо його підтвердження.", order },
+        { status: 201 }
+      );
     } catch (e) {
       if (e instanceof OrderConflict) return conflict(e.message);
       throw e;
@@ -76,7 +66,7 @@ export async function POST(req: Request) {
   }
 }
 
-// Заказы текущего пользователя (как заказчика или как перевозчика)
+// Замовлення поточного користувача (як замовника або як перевізника)
 export async function GET() {
   try {
     const user = await getCurrentUser();
@@ -86,13 +76,16 @@ export async function GET() {
       where: { OR: [{ customerId: user.id }, { carrierId: user.id }] },
       include: {
         cargo: true,
-        customer: { select: { name: true, phone: true } },
-        carrier: { select: { name: true, phone: true } },
+        customer: { select: { name: true } },
+        carrier: { select: { name: true } },
       },
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(orders);
+    // У списку телефони не потрібні — вони на сторінці замовлення, після підтвердження
+    return NextResponse.json(
+      orders.map((o) => ({ ...o, cargo: { ...o.cargo, contactPhone: null } }))
+    );
   } catch (error) {
     return serverError("Помилка отримання замовлень:", error);
   }

@@ -2,18 +2,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-const translateStatus = (status: string) => {
-  const statuses: Record<string, string> = {
-    PUBLISHED: "Опубліковано",
-    CARRIER_SELECTED: "Обрано перевізника",
-    CONFIRMED: "Підтверджено",
-    IN_TRANSIT: "В дорозі",
-    DELIVERED: "Доставлено",
-    COMPLETED: "Завершено",
-    CANCELLED: "Скасовано",
-  };
-  return statuses[status] || status;
-};
+import { translateStatus } from "../../../../../lib/orderStatus";
 
 export default function CargoDetailsPage() {
   const { id } = useParams();
@@ -21,10 +10,12 @@ export default function CargoDetailsPage() {
   const [cargo, setCargo] = useState<any>(null);
   const [offers, setOffers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  // Екран підтвердження вибору (вантаж, транспорт, ціна)
+  const [chosen, setChosen] = useState<any | null>(null);
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     if (id) {
-      // Загружаем груз и предложения к нему
       Promise.all([
         fetch(`/api/cargos/${id}`).then(res => res.json()),
         fetch(`/api/offers?cargoId=${id}`).then(res => res.json())
@@ -36,73 +27,154 @@ export default function CargoDetailsPage() {
     }
   }, [id]);
 
-  const handleAccept = async (offer: any) => {
-    if (!confirm(`Прийняти пропозицію за ${offer.price} грн?`)) return;
-
+  const confirmChoice = async () => {
+    if (!chosen) return;
+    setSending(true);
     const res = await fetch("/api/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      // Сервер сам берёт перевозчика, машину и цену из предложения
-      body: JSON.stringify({ offerId: offer.id }),
+      // Сервер сам бере перевізника, машину і ціну з пропозиції
+      body: JSON.stringify({ offerId: chosen.id }),
     });
-
+    const data = await res.json().catch(() => ({}));
+    setSending(false);
     if (res.ok) {
-      alert("Замовлення успішно створено!");
-      router.push("/uk/dashboard"); // Возвращаемся в кабинет
+      router.push(`/uk/dashboard/my-orders/${data.order.id}`);
     } else {
-      const data = await res.json().catch(() => ({}));
-      alert(data.error || "Помилка створення замовлення");
+      alert(data.error || "Помилка вибору перевізника");
     }
   };
 
   if (loading) return <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">Завантаження...</div>;
   if (!cargo) return <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">Вантаж не знайдено</div>;
 
+  const canChoose = cargo.status === "PUBLISHED";
+  const activeOffers = offers.filter((o) => o.status === "pending" || o.status === "selected");
+  const minPrice = activeOffers.length ? Math.min(...activeOffers.map((o) => o.price)) : null;
+
   return (
     <div className="min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
+      <div className="max-w-5xl mx-auto">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-8">
           <h1 className="text-3xl font-bold text-white">Вантаж: {cargo.fromCity} → {cargo.toCity}</h1>
           <Link href="/uk/dashboard/my-cargos" className="text-zinc-400 hover:text-white">← Назад</Link>
         </div>
 
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 mb-8">
+        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 mb-8 space-y-1">
           <h2 className="text-xl font-bold text-white mb-2">{cargo.title}</h2>
-          <p className="text-zinc-400">Вага: {cargo.weightKg} кг | Об'єм: {cargo.volumeM3 || "-"} м³</p>
+          {(cargo.fromAddress || cargo.toAddress) && (
+            <p className="text-zinc-400">{cargo.fromAddress || cargo.fromCity} → {cargo.toAddress || cargo.toCity}</p>
+          )}
+          <p className="text-zinc-400">
+            Вага: {cargo.weightKg} кг | Об'єм: {cargo.volumeM3 || "-"} м³{cargo.pallets ? ` | Палет: ${cargo.pallets}` : ""}
+          </p>
+          <p className="text-zinc-400">Ваша ціна: {cargo.priceOffered ? `${cargo.priceOffered} грн` : "не вказана"}</p>
           <p className="text-zinc-400">Статус: <span className="text-yellow-400 font-bold">{translateStatus(cargo.status)}</span></p>
+          {cargo.order && (
+            <Link href={`/uk/dashboard/my-orders/${cargo.order.id}`} className="inline-block mt-3 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-xl">
+              Відкрити замовлення →
+            </Link>
+          )}
         </div>
 
         <h2 className="text-2xl font-bold text-white mb-4">Пропозиції від перевізників ({offers.length})</h2>
-        
+
         {offers.length === 0 ? (
           <p className="text-zinc-400">Поки що немає пропозицій.</p>
         ) : (
-          <div className="space-y-4">
-                       {offers.map((offer) => (
-              <div key={offer.id} className="bg-zinc-900 border border-zinc-700 rounded-2xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:border-blue-500 transition-all">
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-white">{offer.vehicle?.plateNumber || "Автомобіль"}</h3>
-                  <p className="text-zinc-400 text-sm">Тип: {offer.vehicle?.type} | Вага: {offer.vehicle?.capacityKg} кг</p>
-                  <p className="text-zinc-500 text-xs mt-1">Водій: {offer.carrier?.name || "Невідомо"}</p>
-                </div>
-                <div className="text-right flex flex-col items-end gap-2">
-                  <p className="text-2xl font-bold text-green-400">{offer.price} грн</p>
-                  {cargo.status === "PUBLISHED" ? (
-                    <button 
-                      onClick={() => handleAccept(offer)}
-                      className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-xl transition"
-                    >
-                      Прийняти пропозицію
-                    </button>
-                  ) : (
-                    <span className="text-zinc-500 text-sm">Завантаження закрито</span>
-                  )}
-                </div>
-              </div>
-            ))}
+          <div className="overflow-x-auto bg-zinc-900 border border-zinc-800 rounded-2xl">
+            <table className="w-full text-sm text-left">
+              <thead className="text-zinc-400 border-b border-zinc-800">
+                <tr>
+                  <th className="p-4">Перевізник</th>
+                  <th className="p-4">Машина</th>
+                  <th className="p-4">Ціна</th>
+                  <th className="p-4">Рейтинг</th>
+                  <th className="p-4">Завершено</th>
+                  <th className="p-4">Скасовано</th>
+                  <th className="p-4">Документи</th>
+                  <th className="p-4"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {offers.map((offer) => {
+                  const cr = offer.carrier;
+                  const inactive = offer.status === "rejected" || offer.status === "declined";
+                  return (
+                    <tr key={offer.id} className={`border-b border-zinc-800 last:border-0 ${inactive ? "opacity-50" : ""}`}>
+                      <td className="p-4 text-white font-bold">{cr?.name || "Невідомо"}</td>
+                      <td className="p-4 text-zinc-300">
+                        {offer.vehicle ? `${offer.vehicle.plateNumber || "Без номеру"} · ${offer.vehicle.capacityKg} кг` : "Машину видалено"}
+                      </td>
+                      <td className="p-4">
+                        <span className="font-bold text-green-400">{offer.price} грн</span>
+                        {minPrice === offer.price && !inactive && activeOffers.length > 1 && (
+                          <span className="ml-2 text-xs text-green-500">найнижча</span>
+                        )}
+                      </td>
+                      <td className="p-4 text-zinc-300">{cr?.rating > 0 ? `★ ${cr.rating.toFixed(1)}` : "Немає відгуків"}</td>
+                      <td className="p-4 text-zinc-300">{cr?.completedOrders ?? 0}</td>
+                      <td className="p-4 text-zinc-300">{cr?.cancelledOrders ?? 0}</td>
+                      <td className="p-4">
+                        {cr?.isVerified
+                          ? <span className="text-green-400">Перевірено</span>
+                          : <span className="text-zinc-500">Не перевірено</span>}
+                      </td>
+                      <td className="p-4 text-right">
+                        {canChoose && offer.status === "pending" ? (
+                          <button
+                            onClick={() => setChosen(offer)}
+                            className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-xl transition whitespace-nowrap"
+                          >
+                            Обрати
+                          </button>
+                        ) : (
+                          <span className="text-zinc-500 whitespace-nowrap">
+                            {offer.status === "selected" ? "Очікує відповіді" :
+                             offer.status === "accepted" ? "Прийнято" :
+                             offer.status === "declined" ? "Перевізник відмовився" :
+                             offer.status === "rejected" ? "Відхилено" : "—"}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
+        <p className="text-zinc-600 text-xs mt-3">
+          Рейтинг і кількість перевезень рахуються лише з реальних замовлень на платформі. Відстань і час прибуття з'являться разом з AI-диспетчером.
+        </p>
       </div>
+
+      {/* Екран підтвердження вибору */}
+      {chosen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-md p-8 shadow-2xl">
+            <h2 className="text-2xl font-bold text-white mb-4">Підтвердіть вибір</h2>
+            <div className="space-y-2 text-zinc-300 mb-6">
+              <p><span className="text-zinc-500">Вантаж:</span> {cargo.title}, {cargo.weightKg} кг</p>
+              <p><span className="text-zinc-500">Маршрут:</span> {cargo.fromCity} → {cargo.toCity}</p>
+              <p><span className="text-zinc-500">Перевізник:</span> {chosen.carrier?.name || "Невідомо"}</p>
+              <p><span className="text-zinc-500">Транспорт:</span> {chosen.vehicle ? `${chosen.vehicle.plateNumber || "Без номеру"} · ${chosen.vehicle.capacityKg} кг` : "—"}</p>
+              <p><span className="text-zinc-500">Ціна:</span> <span className="font-bold text-green-400">{chosen.price} грн</span></p>
+            </div>
+            <p className="text-zinc-400 text-sm mb-6">
+              Перевізник отримає сповіщення і має підтвердити замовлення. До його відповіді замовлення не вважається підтвердженим.
+            </p>
+            <div className="flex gap-3">
+              <button disabled={sending} onClick={confirmChoice} className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold py-3 rounded-xl">
+                {sending ? "Надсилаємо..." : "Обрати перевізника"}
+              </button>
+              <button disabled={sending} onClick={() => setChosen(null)} className="px-5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl">
+                Назад
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

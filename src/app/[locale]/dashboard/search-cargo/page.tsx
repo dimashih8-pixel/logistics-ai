@@ -160,8 +160,8 @@ export default function SearchCargoPage() {
                   
                   {session ? (
                     <>
-                      <div className="col-span-2 mt-1 text-blue-400 font-bold">
-                        📞 {cargo.contactPhone || "Телефон не вказано"}
+                      <div className="col-span-2 mt-1 text-zinc-500 text-xs">
+                        🔒 Контакти замовника відкриються після підтвердження замовлення
                       </div>
                       <button
                         onClick={() => setSelectedCargo(cargo)}
