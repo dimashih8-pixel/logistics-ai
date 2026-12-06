@@ -29,8 +29,8 @@ export default function CargoDetailsPage() {
         fetch(`/api/cargos/${id}`).then(res => res.json()),
         fetch(`/api/offers?cargoId=${id}`).then(res => res.json())
       ]).then(([cargoData, offersData]) => {
-        setCargo(cargoData);
-        setOffers(offersData);
+        setCargo(cargoData?.error ? null : cargoData);
+        setOffers(Array.isArray(offersData) ? offersData : []);
         setLoading(false);
       }).catch(() => setLoading(false));
     }
@@ -42,21 +42,16 @@ export default function CargoDetailsPage() {
     const res = await fetch("/api/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        cargoId: cargo.id,
-        offerId: offer.id,
-        customerId: cargo.customerId,
-        carrierId: offer.carrierId,
-        vehicleId: offer.vehicleId,
-        price: offer.price
-      }),
+      // Сервер сам берёт перевозчика, машину и цену из предложения
+      body: JSON.stringify({ offerId: offer.id }),
     });
 
     if (res.ok) {
       alert("Замовлення успішно створено!");
       router.push("/uk/dashboard"); // Возвращаемся в кабинет
     } else {
-      alert("Помилка створення замовлення");
+      const data = await res.json().catch(() => ({}));
+      alert(data.error || "Помилка створення замовлення");
     }
   };
 

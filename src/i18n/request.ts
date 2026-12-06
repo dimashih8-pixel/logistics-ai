@@ -1,10 +1,13 @@
-import {getRequestConfig} from 'next-intl/server';
- 
-export default getRequestConfig(async () => {
-  const locale = 'uk';
- 
+import { getRequestConfig } from "next-intl/server";
+import { defaultLocale, isLocale } from "./routing";
+
+// Раньше тут было жёстко `locale = 'uk'` — теперь берём язык из URL (/uk, /ru, /en)
+export default getRequestConfig(async ({ requestLocale }) => {
+  const requested = await requestLocale;
+  const locale = isLocale(requested) ? requested : defaultLocale;
+
   return {
     locale,
-    messages: (await import(`../../messages/${locale}.json`)).default
+    messages: (await import(`../../messages/${locale}.json`)).default,
   };
 });

@@ -1,69 +1,56 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/db";
+import { getCurrentUser, unauthorized, badRequest, notFound, serverError } from "../../../lib/api";
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
-    const { searchParams } = new URL(req.url);
-    const userId = searchParams.get("userId");
+    const user = await getCurrentUser();
+    if (!user) return unauthorized();
 
-    if (!userId) return NextResponse.json({ error: "Не вказано ID" }, { status: 400 });
-
-    // Проверяем роль пользователя
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true },
-    });
-
-    if (user?.role === "CARRIER") {
-      // Для перевозчика: список уведомлений о грузах
+    if (user.role === "CARRIER") {
+      // Для перевозчика: актуальные уведомления о подходящих грузах
       const notifications = await prisma.cargoNotification.findMany({
-        where: { carrierId: userId, status: "pending" },
+        where: {
+          carrierId: user.id,
+          status: "pending",
+          expiresAt: { gt: new Date() },
+          cargo: { status: "PUBLISHED" },
+        },
         include: { cargo: true },
         orderBy: { createdAt: "desc" },
       });
       return NextResponse.json(notifications);
-    } else {
-      // Для заказчика: список предложений по его грузам
-      const offers = await prisma.offer.findMany({
-        where: {
-          cargo: { customerId: userId },
-          status: "pending",
-        },
-        include: {
-          cargo: true,
-          vehicle: true,
-        },
-        orderBy: { createdAt: "desc" },
-      });
-      // Возвращаем в формате, похожем на уведомления (чтобы страница не ломалась)
-      return NextResponse.json(offers.map(o => ({
-        id: o.id,
-        cargo: o.cargo,
-        createdAt: o.createdAt,
-        type: "OFFER"
-      })));
     }
+
+    // Для заказчика: новые предложения по его грузам
+    const offers = await prisma.offer.findMany({
+      where: { cargo: { customerId: user.id }, status: "pending" },
+      include: { cargo: true, vehicle: true },
+      orderBy: { createdAt: "desc" },
+    });
+    // В формате, похожем на уведомления (чтобы страница не ломалась)
+    return NextResponse.json(
+      offers.map((o) => ({ id: o.id, cargo: o.cargo, createdAt: o.createdAt, type: "OFFER" }))
+    );
   } catch (error) {
-    console.error("Помилка отримання уведомлень:", error);
-    return NextResponse.json({ error: "Помилка" }, { status: 500 });
+    return serverError("Помилка отримання уведомлень:", error);
   }
 }
+
 export async function DELETE(req: Request) {
   try {
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
+    const user = await getCurrentUser();
+    if (!user) return unauthorized();
 
-    if (!id) {
-      return NextResponse.json({ error: "Не вказано ID уведомлення" }, { status: 400 });
-    }
+    const id = new URL(req.url).searchParams.get("id");
+    if (!id) return badRequest("Не вказано ID уведомлення");
 
-    await prisma.cargoNotification.delete({
-      where: { id },
-    });
+    // Удаляем только своё уведомление
+    const result = await prisma.cargoNotification.deleteMany({ where: { id, carrierId: user.id } });
+    if (result.count === 0) return notFound();
 
     return NextResponse.json({ message: "Уведомлення видалено" });
   } catch (error) {
-    console.error("Помилка видалення уведомлення:", error);
-    return NextResponse.json({ error: "Помилка сервера" }, { status: 500 });
+    return serverError("Помилка видалення уведомлення:", error);
   }
 }

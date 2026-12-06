@@ -28,7 +28,7 @@ export default function AddVehiclePage() {
     const res = await fetch("/api/vehicles", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...formData, carrierId: session.user.id }),
+      body: JSON.stringify(formData),
     });
 
     if (res.ok) {

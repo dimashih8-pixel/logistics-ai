@@ -11,16 +11,20 @@ export function Navbar() {
    useEffect(() => {
     if (session?.user?.id) {
       const fetchCount = () => {
-        fetch(`/api/notifications?userId=${session.user.id}`)
+        fetch("/api/notifications")
           .then((res) => res.json())
           .then((data) => {
+            // API возвращает массив уведомлений — считаем его длину
+            if (!Array.isArray(data)) return;
+            const count = data.length;
             // Если количество уведомлений УВЕЛИЧИЛОСЬ, играем звук колокольчика
-            if (data.count !== undefined && data.count > notifCount) {
-              const bellSound = new Audio("/bell.mp3"); // <--- Звук колокольчика
+            if (count > notifCount) {
+              const bellSound = new Audio("/bell.mp3");
               bellSound.play().catch(() => {});
             }
-            if (data.count !== undefined) setNotifCount(data.count);
-          });
+            setNotifCount(count);
+          })
+          .catch(() => {});
       };
 
       fetchCount();

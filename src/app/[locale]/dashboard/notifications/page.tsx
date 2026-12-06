@@ -14,7 +14,7 @@ export default function NotificationsPage() {
 
     if (session?.user?.id) {
       const fetchNotifications = () => {
-        fetch(`/api/notifications?userId=${session.user.id}`)
+        fetch("/api/notifications")
           .then((res) => res.json())
           .then((data) => {
             if (Array.isArray(data)) {

@@ -1,67 +1,89 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/db";
+import {
+  getCurrentUser, unauthorized, forbidden, notFound, conflict, validationError, serverError,
+} from "../../../lib/api";
+import { orderCreateSchema } from "../../../lib/validation";
 
+class OrderConflict extends Error {}
+
+// Заказчик принимает предложение -> создаётся заказ.
+// Все данные (перевозчик, машина, цена) берём из самого предложения, а не из запроса.
 export async function POST(req: Request) {
   try {
-    const { cargoId, offerId, customerId, carrierId, vehicleId, price } = await req.json();
+    const user = await getCurrentUser();
+    if (!user) return unauthorized();
 
-    // 1. Создаем заказ
-    const order = await prisma.order.create({
-      data: {
-        cargoId,
-        customerId,
-        carrierId,
-        finalPrice: Number(price),
-        status: "CONFIRMED",
-      },
-    });
+    const parsed = orderCreateSchema.safeParse(await req.json());
+    if (!parsed.success) return validationError(parsed.error);
 
-    // 2. Меняем статус груза
-    await prisma.cargo.update({
-      where: { id: cargoId },
-      data: { status: "CONFIRMED" },
+    const offer = await prisma.offer.findUnique({
+      where: { id: parsed.data.offerId },
+      include: { cargo: { select: { id: true, customerId: true } } },
     });
+    if (!offer) return notFound("Пропозицію не знайдено");
+    if (offer.cargo.customerId !== user.id) return forbidden();
+    if (offer.status !== "pending") return conflict("Ця пропозиція вже неактуальна");
 
-    // 3. Делаем машину занятой
-    await prisma.vehicle.update({
-      where: { id: vehicleId },
-      data: { isAvailable: false },
-    });
+    try {
+      const order = await prisma.$transaction(async (tx) => {
+        // Атомарно "забираем" груз: если два запроса придут одновременно,
+        // второй увидит count = 0 и не создаст второй заказ.
+        const taken = await tx.cargo.updateMany({
+          where: { id: offer.cargoId, status: "PUBLISHED" },
+          data: { status: "CONFIRMED" },
+        });
+        if (taken.count === 0) throw new OrderConflict("Вантаж вже не доступний");
 
-    // 4. Принимаем это предложение и отклоняем остальные
-    await prisma.offer.updateMany({
-      where: { cargoId },
-      data: { status: "rejected" },
-    });
-    await prisma.offer.update({
-      where: { id: offerId },
-      data: { status: "accepted" },
-    });
+        if (offer.vehicleId) {
+          const busy = await tx.vehicle.updateMany({
+            where: { id: offer.vehicleId, isAvailable: true },
+            data: { isAvailable: false },
+          });
+          if (busy.count === 0) throw new OrderConflict("Машина перевізника вже зайнята");
+        }
 
-    return NextResponse.json({ message: "Замовлення створено", order }, { status: 201 });
+        await tx.offer.updateMany({
+          where: { cargoId: offer.cargoId, id: { not: offer.id } },
+          data: { status: "rejected" },
+        });
+        await tx.offer.update({ where: { id: offer.id }, data: { status: "accepted" } });
+
+        // Уведомления по этому грузу больше не нужны
+        await tx.cargoNotification.updateMany({
+          where: { cargoId: offer.cargoId, status: "pending" },
+          data: { status: "expired" },
+        });
+
+        return tx.order.create({
+          data: {
+            cargoId: offer.cargoId,
+            customerId: user.id,
+            carrierId: offer.carrierId,
+            finalPrice: offer.price,
+            status: "CONFIRMED",
+          },
+        });
+      });
+
+      return NextResponse.json({ message: "Замовлення створено", order }, { status: 201 });
+    } catch (e) {
+      if (e instanceof OrderConflict) return conflict(e.message);
+      throw e;
+    }
   } catch (error) {
-    console.error("Помилка створення замовлення:", error);
-    return NextResponse.json({ error: "Помилка сервера" }, { status: 500 });
+    return serverError("Помилка створення замовлення:", error);
   }
 }
-// Получение списка заказов для конкретного пользователя (Заказчика или Перевозчика)
-export async function GET(req: Request) {
+
+// Заказы текущего пользователя (как заказчика или как перевозчика)
+export async function GET() {
   try {
-    const { searchParams } = new URL(req.url);
-    const userId = searchParams.get("userId");
+    const user = await getCurrentUser();
+    if (!user) return unauthorized();
 
-    if (!userId) {
-      return NextResponse.json({ error: "Не вказано ID користувача" }, { status: 400 });
-    }
-
-    // Ищем заказы, где пользователь либо Заказчик, либо Перевозчик
     const orders = await prisma.order.findMany({
-      where: {
-        OR: [
-          { customerId: userId },
-          { carrierId: userId }
-        ]
-      },
+      where: { OR: [{ customerId: user.id }, { carrierId: user.id }] },
       include: {
         cargo: true,
         customer: { select: { name: true, phone: true } },
@@ -72,7 +94,6 @@ export async function GET(req: Request) {
 
     return NextResponse.json(orders);
   } catch (error) {
-    console.error("Помилка отримання замовлень:", error);
-    return NextResponse.json({ error: "Помилка сервера" }, { status: 500 });
+    return serverError("Помилка отримання замовлень:", error);
   }
 }

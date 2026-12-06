@@ -37,6 +37,7 @@ export default function MyVehiclesPage() {
     if (confirm("Ви впевнені, що хочете видалити цю машину?")) {
       const res = await fetch(`/api/vehicles?id=${id}`, { method: "DELETE" });
       if (res.ok) window.location.reload();
+      else alert((await res.json().catch(() => ({}))).error || "Помилка видалення");
     }
   };
 
@@ -68,8 +69,6 @@ export default function MyVehiclesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {vehicles.map((v) => (
               <div key={v.id} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex flex-col relative overflow-hidden">
-                <div className="flex justify-between items-start mb-4">
-                               <div key={v.id} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex flex-col relative overflow-hidden">
                 <div className="flex justify-between items-start mb-3">
                   <div>
                     <h3 className="text-xl font-bold text-white">{v.plateNumber || "Без номеру"}</h3>
@@ -103,8 +102,6 @@ export default function MyVehiclesPage() {
                   >
                     Видалити
                   </button>
-                </div>
-              </div>
                 </div>
               </div>
             ))}
