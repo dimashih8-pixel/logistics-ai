@@ -1,50 +1,86 @@
+"use client";
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 
 export default function Home() {
+  const { data: session } = useSession();
+  const [cargos, setCargos] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/cargos")
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) setCargos(data);
+        setLoading(false);
+      });
+  }, []);
+
   return (
-    <main className="relative min-h-screen w-full flex items-center justify-center overflow-hidden">
-      
-      {/* Фоновое видео */}
-      <video 
-        autoPlay 
-        loop 
-        muted 
-        playsInline 
-        className="absolute inset-0 w-full h-full object-cover z-0"
-      >
-        <source src="/hero.mp4" type="video/mp4" />
-      </video>
-
-      {/* Затемнение поверх видео, чтобы текст читался */}
-      <div className="absolute inset-0 bg-black/60 z-10"></div>
-
-      {/* Контент поверх видео */}
-      <div className="relative z-20 text-center px-4 max-w-4xl mx-auto mt-20">
-        <h1 className="text-6xl md:text-8xl font-black text-white mb-6 tracking-tight drop-shadow-2xl">
-          LOGISTICS <span className="text-blue-500">AI</span>
-        </h1>
-        <p className="text-xl md:text-2xl text-gray-200 mb-10 font-medium drop-shadow-lg max-w-2xl mx-auto">
-          Перша українська логістична біржа, яка працює на водія. 
-          Жодних гонок та чергувань — система сама надсилає замовлення.
-        </p>
-        
-        <div className="flex flex-col sm:flex-row gap-4 justify-center">
-          <Link 
-            href="/uk/register" 
-            className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg rounded-xl transition-all shadow-[0_0_20px_rgba(37,99,235,0.4)] hover:shadow-[0_0_30px_rgba(37,99,235,0.7)] inline-block"
-          >
-            Розмістити вантаж
-          </Link>
-          
-          <Link 
-            href="/uk/login" 
-            className="px-8 py-4 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/30 text-white font-bold text-lg rounded-xl transition-all inline-block"
-          >
-            Знайти вантаж
-          </Link>
-        </div>
+    <main className="relative min-h-screen bg-zinc-950 text-white">
+      {/* Видео на фоне (только для верхней части) */}
+      <div className="absolute top-0 left-0 w-full h-[60vh] overflow-hidden z-0">
+        <video autoPlay loop muted playsInline className="w-full h-full object-cover opacity-40">
+          <source src="/hero.mp4" type="video/mp4" />
+        </video>
+        <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/50 to-zinc-950"></div>
       </div>
 
+      {/* Контент */}
+      <div className="relative z-10 pt-32 px-4 pb-20">
+        <div className="max-w-6xl mx-auto text-center mb-16">
+          <h1 className="text-6xl md:text-8xl font-black mb-6 tracking-tight drop-shadow-2xl">
+            LOGISTICS <span className="text-blue-500">AI</span>
+          </h1>
+          <p className="text-xl md:text-2xl text-gray-200 mb-10 max-w-2xl mx-auto drop-shadow-lg">
+            Перша українська логістична біржа, яка працює на водія.
+            Жодних гонок та чергувань — система сама надсилає замовлення.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Link href="/uk/register" className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg rounded-xl transition shadow-lg">
+              Розмістити вантаж
+            </Link>
+            <Link href="/uk/search" className="px-8 py-4 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/30 text-white font-bold text-lg rounded-xl transition">
+              Знайти вантаж
+            </Link>
+          </div>
+        </div>
+
+        {/* Список доступных грузов (Демо-режим) */}
+        <div className="max-w-4xl mx-auto">
+          <div className="flex justify-between items-end mb-6">
+            <h2 className="text-3xl font-bold">Останні вантажі на біржі</h2>
+            <Link href="/uk/search" className="text-blue-400 hover:underline">Дивитись всі →</Link>
+          </div>
+
+          {loading ? (
+            <p className="text-center text-zinc-400">Завантаження...</p>
+          ) : (
+            <div className="space-y-4">
+              {cargos.slice(0, 5).map((cargo) => (
+                <div key={cargo.id} className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:border-zinc-600 transition-all">
+                  <div>
+                    <h3 className="text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity}</h3>
+                    <p className="text-zinc-400">{cargo.title}</p>
+                    <p className="text-sm text-zinc-500 mt-1">⚖️ {cargo.weightKg} кг | 🚚 {cargo.bodyType}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xl font-bold text-green-400">
+                      {session ? (cargo.priceOffered ? `${cargo.priceOffered} грн` : "Договірна") : "Ціна прихована"}
+                    </p>
+                    {session ? (
+                      <Link href={`/uk/dashboard/search-cargo`} className="text-blue-400 text-sm hover:underline">Запропонувати ціну →</Link>
+                    ) : (
+                      <Link href="/uk/login" className="text-blue-400 text-sm hover:underline">Увійдіть, щоб побачити деталі →</Link>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </main>
   );
 }
