@@ -86,6 +86,12 @@ export const vehicleStatusSchema = z.object({
   status: z.enum(["ACTIVE", "IN_REPAIR"]),
 });
 
+// Де зараз машина — потрібно AI-диспетчеру для пошуку за радіусом
+export const vehicleLocationSchema = z.object({
+  vehicleId: z.string().min(1),
+  currentCity: z.string().trim().min(2, "вкажіть місто або село").max(100),
+});
+
 export const offerCreateSchema = z.object({
   cargoId: z.string().min(1),
   vehicleId: z.string().min(1, "оберіть машину"),

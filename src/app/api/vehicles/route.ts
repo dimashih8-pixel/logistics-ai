@@ -4,7 +4,8 @@ import {
   getCurrentUser, unauthorized, forbidden, notFound, badRequest, conflict,
   validationError, serverError,
 } from "../../../lib/api";
-import { vehicleCreateSchema, vehicleStatusSchema } from "../../../lib/validation";
+import { vehicleCreateSchema, vehicleStatusSchema, vehicleLocationSchema } from "../../../lib/validation";
+import { geocode } from "../../../lib/geo";
 
 // Свои машины текущего перевозчика
 export async function GET(req: Request) {
@@ -36,8 +37,14 @@ export async function POST(req: Request) {
     if (!parsed.success) return validationError(parsed.error);
     const d = parsed.data;
 
+    // Координати міста — для пошуку за радіусом. Не знайшли — машину все одно додаємо.
+    const point = d.currentCity ? await geocode(d.currentCity) : null;
+
     const vehicle = await prisma.vehicle.create({
       data: {
+        currentLat: point?.lat ?? null,
+        currentLng: point?.lng ?? null,
+        locationUpdatedAt: point ? new Date() : null,
         carrierId: user.id,
         type: d.type,
         capacityKg: d.capacityKg,
@@ -59,13 +66,39 @@ export async function POST(req: Request) {
   }
 }
 
-// Обновление статуса машины (На ремонт / Активна) — только своей
+// Оновлення машини: статус (На ремонт / Активна) або місцезнаходження — тільки своєї
 export async function PATCH(req: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) return unauthorized();
 
-    const parsed = vehicleStatusSchema.safeParse(await req.json());
+    const body = await req.json();
+
+    if (body?.currentCity !== undefined) {
+      const parsed = vehicleLocationSchema.safeParse(body);
+      if (!parsed.success) return validationError(parsed.error);
+      const { vehicleId, currentCity } = parsed.data;
+
+      const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { carrierId: true } });
+      if (!vehicle || vehicle.carrierId !== user.id) return notFound("Машину не знайдено");
+
+      const point = await geocode(currentCity);
+      await prisma.vehicle.update({
+        where: { id: vehicleId },
+        data: {
+          currentCity,
+          currentLat: point?.lat ?? null,
+          currentLng: point?.lng ?? null,
+          locationUpdatedAt: new Date(),
+        },
+      });
+      return NextResponse.json({
+        message: point ? "Місцезнаходження оновлено" : "Місто збережено, але координати не знайдено — машину шукатимуть по всій Україні",
+        located: Boolean(point),
+      });
+    }
+
+    const parsed = vehicleStatusSchema.safeParse(body);
     if (!parsed.success) return validationError(parsed.error);
     const { vehicleId, status } = parsed.data;
 

@@ -14,6 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       include: {
         customer: { select: { name: true } },
         order: { select: { id: true, status: true, carrierId: true } },
+        _count: { select: { notifications: true } },
       },
     });
     if (!cargo) return notFound();
@@ -25,7 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (cargo.status !== "PUBLISHED") return notFound();
 
     // Іншим — без телефону (він відкривається після підтвердження) і без даних замовлення
-    const { contactPhone, order, ...rest } = cargo;
+    const { contactPhone, order, _count, ...rest } = cargo;
     if (!user) return NextResponse.json({ ...rest, contactPhone: null, priceOffered: null, pricePerKm: null });
     return NextResponse.json({ ...rest, contactPhone: null });
   } catch (error) {

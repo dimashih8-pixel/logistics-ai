@@ -57,7 +57,15 @@ export default function NotificationsPage() {
                   <h3 className="text-xl font-bold text-white">
                     {notif.cargo.fromCity} → {notif.cargo.toCity}
                   </h3>
-                  <p className="text-zinc-400 text-sm mt-1">{notif.cargo.title}</p>
+                  <p className="text-zinc-400 text-sm mt-1">{notif.cargo.title} · {notif.cargo.weightKg} кг</p>
+                  {notif.type === "CARGO" && (
+                    <p className="text-blue-300 text-sm mt-1">
+                      {notif.distanceKm != null
+                        ? `📍 Ваша машина за ${notif.distanceIsRoad ? "" : "≈ "}${notif.distanceKm} км від завантаження${notif.distanceIsRoad ? "" : " (по прямій)"}`
+                        : "📍 Відстань невідома — вкажіть місто машини в «Мій автопарк»"}
+                      {notif.etaHours != null ? ` · ≈ ${notif.etaHours} год їзди` : ""}
+                    </p>
+                  )}
                   <p className="text-zinc-500 text-xs mt-2">
                     Отримано: {new Date(notif.createdAt).toLocaleString('uk-UA')}
                   </p>

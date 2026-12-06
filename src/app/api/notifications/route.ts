@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/db";
 import { getCurrentUser, unauthorized, badRequest, notFound, serverError } from "../../../lib/api";
+import { dispatcherTick } from "../../../lib/matching";
 
 export async function GET() {
   try {
     const user = await getCurrentUser();
     if (!user) return unauthorized();
+
+    // Заодно даємо AI-диспетчеру розширити радіус для вантажів без пропозицій
+    await dispatcherTick().catch((e) => console.error("dispatcherTick:", e));
 
     if (user.role === "CARRIER") {
       // Для перевозчика: актуальные уведомления о подходящих грузах
