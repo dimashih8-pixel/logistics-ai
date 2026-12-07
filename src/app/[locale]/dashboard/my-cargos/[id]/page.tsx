@@ -131,6 +131,8 @@ export default function CargoDetailsPage() {
                   <th className="p-4">Рейтинг</th>
                   <th className="p-4">Завершено</th>
                   <th className="p-4">Скасовано</th>
+                  <th className="p-4">Запізнення</th>
+                  <th className="p-4">Скарги</th>
                   <th className="p-4">Документи</th>
                   <th className="p-4"></th>
                 </tr>
@@ -141,7 +143,9 @@ export default function CargoDetailsPage() {
                   const inactive = offer.status === "rejected" || offer.status === "declined";
                   return (
                     <tr key={offer.id} className={`border-b border-zinc-800 last:border-0 ${inactive ? "opacity-50" : ""}`}>
-                      <td className="p-4 text-white font-bold">{cr?.name || "Невідомо"}</td>
+                      <td className="p-4 font-bold">
+                        <Link href={`/uk/users/${offer.carrierId}`} className="text-white hover:text-blue-400">{cr?.name || "Невідомо"}</Link>
+                      </td>
                       <td className="p-4 text-zinc-300">
                         {offer.vehicle ? `${offer.vehicle.plateNumber || "Без номеру"} · ${offer.vehicle.capacityKg} кг` : "Машину видалено"}
                       </td>
@@ -160,9 +164,11 @@ export default function CargoDetailsPage() {
                           </span>
                         ) : "—"}
                       </td>
-                      <td className="p-4 text-zinc-300">{cr?.rating > 0 ? `★ ${cr.rating.toFixed(1)}` : "Немає відгуків"}</td>
+                      <td className="p-4 text-zinc-300">{cr?.rating > 0 ? `★ ${cr.rating.toFixed(1)} (${cr.ratingCount})` : "Немає відгуків"}</td>
                       <td className="p-4 text-zinc-300">{cr?.completedOrders ?? 0}</td>
                       <td className="p-4 text-zinc-300">{cr?.cancelledOrders ?? 0}</td>
+                      <td className="p-4 text-zinc-300">{cr?.lateOrders ?? 0}</td>
+                      <td className={`p-4 ${cr?.confirmedComplaints ? "text-red-400 font-bold" : "text-zinc-300"}`}>{cr?.confirmedComplaints ?? 0}</td>
                       <td className="p-4">
                         {cr?.isVerified
                           ? <span className="text-green-400">Перевірено</span>
@@ -193,7 +199,7 @@ export default function CargoDetailsPage() {
           </div>
         )}
         <p className="text-zinc-600 text-xs mt-3">
-          Рейтинг і кількість перевезень рахуються лише з реальних замовлень на платформі. «≈ … км» — відстань по прямій (дорожні дані недоступні). Наведіть на оцінку, щоб побачити пояснення.
+          Рейтинг, перевезення, запізнення і скарги рахуються лише з реальних замовлень на платформі (скарги — лише підтверджені адміністратором). «≈ … км» — відстань по прямій (дорожні дані недоступні). Наведіть на оцінку, щоб побачити пояснення.
         </p>
       </div>
 

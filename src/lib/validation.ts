@@ -127,3 +127,19 @@ export const gpsSettingsSchema = z.object({
   gpsEnabled: z.boolean().optional(),
   activeVehicleId: z.string().min(1).nullable().optional(),
 });
+
+export const reviewSchema = z.object({
+  rating: z.coerce.number().int().min(1, "оцінка від 1 до 5").max(5, "оцінка від 1 до 5"),
+  text: optionalText(1000),
+});
+
+export const complaintSchema = z.object({
+  type: z.enum(["ORDER_ISSUE", "FRAUD", "OTHER"]),
+  text: z.string().trim().min(10, "опишіть проблему (мінімум 10 символів)").max(2000),
+  orderId: z.string().min(1).optional(),
+  targetUserId: z.string().min(1).optional(),
+});
+
+export const disputeSchema = z.object({
+  text: z.string().trim().min(10, "поясніть, чому відгук несправедливий (мінімум 10 символів)").max(2000),
+});

@@ -82,7 +82,8 @@ model User {
   name          String?
   phone         String?
   isVerified    Boolean   @default(false)
-  rating        Float     @default(0)
+  rating        Float     @default(0)   // середня оцінка з відгуків (0 = відгуків немає)
+  ratingCount   Int       @default(0)
   isOnline      Boolean   @default(false)
   // Геолокація перевізника — лише за його згодою (gpsEnabled)
   gpsEnabled    Boolean   @default(false)
@@ -101,6 +102,10 @@ model User {
   ordersAsCarrier  Order[] @relation("CarrierOrders")
   searchProfiles SearchProfile[]
   messages      Message[]
+  reviewsWritten  Review[]    @relation("ReviewAuthor")
+  reviewsReceived Review[]    @relation("ReviewTarget")
+  complaintsMade  Complaint[] @relation("ComplaintAuthor")
+  complaintsAgainst Complaint[] @relation("ComplaintTarget")
 }
 
 model Vehicle {
@@ -222,6 +227,8 @@ model Order {
 
   events        OrderEvent[]
   messages      Message[]
+  reviews       Review[]
+  complaints    Complaint[]
 }
 
 // Історія змін замовлення: хто, коли і на який етап перевів
@@ -308,4 +315,55 @@ model GeoCache {
   lng           Float
   label         String?
   createdAt     DateTime  @default(now())
+}
+
+// Відгук — лише за реальним завершеним замовленням, один від кожної сторони
+model Review {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id])
+  authorId      String
+  author        User      @relation("ReviewAuthor", fields: [authorId], references: [id])
+  targetId      String
+  target        User      @relation("ReviewTarget", fields: [targetId], references: [id])
+  rating        Int                         // 1..5
+  text          String?
+  disputed      Boolean   @default(false)   // оскаржується — чекає рішення адміністратора
+  removed       Boolean   @default(false)   // прибрано адміністратором після перевірки
+  createdAt     DateTime  @default(now())
+
+  @@unique([orderId, authorId])
+  @@index([targetId])
+}
+
+enum ComplaintType {
+  ORDER_ISSUE     // проблема із замовленням
+  FRAUD           // підозра на шахрайство
+  REVIEW_DISPUTE  // оскарження відгуку
+  OTHER
+}
+
+enum ComplaintStatus {
+  OPEN
+  CONFIRMED       // підтверджено адміністратором
+  REJECTED
+}
+
+model Complaint {
+  id            String          @id @default(cuid())
+  authorId      String
+  author        User            @relation("ComplaintAuthor", fields: [authorId], references: [id])
+  targetUserId  String
+  targetUser    User            @relation("ComplaintTarget", fields: [targetUserId], references: [id])
+  orderId       String?
+  order         Order?          @relation(fields: [orderId], references: [id])
+  reviewId      String?
+  type          ComplaintType
+  text          String
+  status        ComplaintStatus @default(OPEN)
+  adminNote     String?
+  createdAt     DateTime        @default(now())
+  resolvedAt    DateTime?
+
+  @@index([targetUserId, status])
 }

@@ -159,6 +159,11 @@ export default function DashboardPage() {
             </>
           )}
         </div>
+
+        <div className="flex flex-wrap gap-6 mt-8 text-sm">
+          <Link href={`/uk/users/${session?.user?.id}`} className="text-blue-400 hover:underline">⭐ Мій профіль і відгуки</Link>
+          <Link href="/uk/dashboard/complaints" className="text-zinc-400 hover:text-white hover:underline">Мої скарги</Link>
+        </div>
       </div>
     </div>
   );
