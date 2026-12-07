@@ -6,6 +6,7 @@ import Link from "next/link";
 import { translateStatus, ORDER_STAGES, nextActions, isConfirmedStage } from "../../../../../lib/orderStatus";
 import { OrderReviews, ComplaintButton } from "../../../../../components/OrderReputation";
 import { DowntimeBlock } from "../../../../../components/DowntimeBlock";
+import { tons } from "../../../../../lib/labels";
 
 const STAGE_SHORT: Record<string, string> = {
   PUBLISHED: "Опубліковано",
@@ -190,7 +191,7 @@ export default function OrderDetailsPage() {
             {c.fromAddress && <p className="text-white"><span className="text-zinc-400">Завантаження:</span> {c.fromAddress}</p>}
             {c.toAddress && <p className="text-white"><span className="text-zinc-400">Розвантаження:</span> {c.toAddress}</p>}
             <p className="text-white"><span className="text-zinc-400">Опис:</span> {c.title}</p>
-            <p className="text-white"><span className="text-zinc-400">Вага:</span> {c.weightKg} кг{c.pallets ? ` · ${c.pallets} палет` : ""}</p>
+            <p className="text-white"><span className="text-zinc-400">Вага:</span> {tons(c.weightKg)}{c.pallets ? ` · ${c.pallets} палет` : ""}</p>
             {(c.tempMin != null || c.tempMax != null) && (
               <p className="text-white"><span className="text-zinc-400">Температура:</span> {c.tempMin ?? "…"} … {c.tempMax ?? "…"} °C</p>
             )}
@@ -221,7 +222,7 @@ export default function OrderDetailsPage() {
             {order.vehicle && (
               <div>
                 <p className="text-zinc-400 text-sm">Машина</p>
-                <p className="text-white">{order.vehicle.plateNumber || "Без номеру"} · {order.vehicle.capacityKg} кг</p>
+                <p className="text-white">{order.vehicle.plateNumber || "Без номеру"} · {tons(order.vehicle.capacityKg)}</p>
               </div>
             )}
           </div>

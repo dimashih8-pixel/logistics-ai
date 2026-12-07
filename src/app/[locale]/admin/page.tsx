@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { translateStatus } from "../../../lib/orderStatus";
+import { tons } from "../../../lib/labels";
 
 type Tab = "stats" | "complaints" | "users" | "cargos" | "orders";
 
@@ -315,7 +316,7 @@ function Cargos() {
           {items.map((c) => (
             <tr key={c.id} className="border-b border-zinc-800 last:border-0">
               <td className="p-3 text-white font-bold">{c.fromCity} → {c.toCity}<p className="text-zinc-600 text-xs font-normal">{fmtDate(c.createdAt)}</p></td>
-              <td className="p-3 text-zinc-300">{c.title}, {c.weightKg} кг</td>
+              <td className="p-3 text-zinc-300">{c.title}, {tons(c.weightKg)}</td>
               <td className="p-3">
                 <Link href={`/uk/users/${c.customer.id}`} className="text-zinc-300 hover:text-blue-400">{c.customer.name}</Link>
                 {c.customer.isBlocked && <span className="text-red-400 text-xs"> (заблок.)</span>}

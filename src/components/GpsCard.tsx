@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { GpsState } from "./GpsTracker";
+import { tons } from "../lib/labels";
 
 /**
  * Карточка "Геолокація" в кабінеті перевізника: пояснення, згода, вибір машини, статус.
@@ -123,7 +124,7 @@ export function GpsCard({ isOnline }: { isOnline: boolean }) {
             >
               <option value="">— оберіть машину —</option>
               {vehicles.map((v) => (
-                <option key={v.id} value={v.id}>{v.plateNumber || "Без номеру"} ({v.capacityKg} кг)</option>
+                <option key={v.id} value={v.id}>{v.plateNumber || "Без номеру"} ({tons(v.capacityKg)})</option>
               ))}
             </select>
           </div>

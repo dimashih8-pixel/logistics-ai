@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { translateStatus } from "../../../../../lib/orderStatus";
+import { tons } from "../../../../../lib/labels";
 
 const fmtDist = (km: number | null | undefined, road: boolean) =>
   km == null ? "—" : road ? `${km} км` : `≈ ${km} км`;
@@ -71,7 +72,7 @@ export default function CargoDetailsPage() {
             <p className="text-zinc-400">{cargo.fromAddress || cargo.fromCity} → {cargo.toAddress || cargo.toCity}</p>
           )}
           <p className="text-zinc-400">
-            Вага: {cargo.weightKg} кг | Об'єм: {cargo.volumeM3 || "-"} м³{cargo.pallets ? ` | Палет: ${cargo.pallets}` : ""}
+            Вага: {tons(cargo.weightKg)} | Об'єм: {cargo.volumeM3 || "-"} м³{cargo.pallets ? ` | Палет: ${cargo.pallets}` : ""}
           </p>
           <p className="text-zinc-400">Ваша ціна: {cargo.priceOffered ? `${cargo.priceOffered} грн` : "не вказана"}</p>
           <p className="text-zinc-400">Статус: <span className="text-yellow-400 font-bold">{translateStatus(cargo.status)}</span></p>
@@ -148,7 +149,7 @@ export default function CargoDetailsPage() {
                         <Link href={`/uk/users/${offer.carrierId}`} className="text-white hover:text-blue-400">{cr?.name || "Невідомо"}</Link>
                       </td>
                       <td className="p-4 text-zinc-300">
-                        {offer.vehicle ? `${offer.vehicle.plateNumber || "Без номеру"} · ${offer.vehicle.capacityKg} кг` : "Машину видалено"}
+                        {offer.vehicle ? `${offer.vehicle.plateNumber || "Без номеру"} · ${tons(offer.vehicle.capacityKg)}` : "Машину видалено"}
                       </td>
                       <td className="p-4">
                         <span className="font-bold text-green-400">{offer.price} грн</span>
@@ -211,10 +212,10 @@ export default function CargoDetailsPage() {
           <div className="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-md p-8 shadow-2xl">
             <h2 className="text-2xl font-bold text-white mb-4">Підтвердіть вибір</h2>
             <div className="space-y-2 text-zinc-300 mb-6">
-              <p><span className="text-zinc-500">Вантаж:</span> {cargo.title}, {cargo.weightKg} кг</p>
+              <p><span className="text-zinc-500">Вантаж:</span> {cargo.title}, {tons(cargo.weightKg)}</p>
               <p><span className="text-zinc-500">Маршрут:</span> {cargo.fromCity} → {cargo.toCity}</p>
               <p><span className="text-zinc-500">Перевізник:</span> {chosen.carrier?.name || "Невідомо"}</p>
-              <p><span className="text-zinc-500">Транспорт:</span> {chosen.vehicle ? `${chosen.vehicle.plateNumber || "Без номеру"} · ${chosen.vehicle.capacityKg} кг` : "—"}</p>
+              <p><span className="text-zinc-500">Транспорт:</span> {chosen.vehicle ? `${chosen.vehicle.plateNumber || "Без номеру"} · ${tons(chosen.vehicle.capacityKg)}` : "—"}</p>
               <p><span className="text-zinc-500">Ціна:</span> <span className="font-bold text-green-400">{chosen.price} грн</span></p>
               <p>
                 <span className="text-zinc-500">Простій:</span>{" "}

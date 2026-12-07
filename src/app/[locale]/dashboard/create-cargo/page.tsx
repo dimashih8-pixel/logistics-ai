@@ -90,7 +90,10 @@ export default function CreateCargoPage() {
       const f = data.fields || {};
       const updates: Record<string, string> = {};
       for (const [k, v] of Object.entries(f)) {
-        if (k in formData && v !== null && v !== undefined && v !== "") updates[k] = String(v);
+        if (k in formData && v !== null && v !== undefined && v !== "") {
+          // ШІ повертає кг, а в формі тонни
+          updates[k] = k === "weightKg" ? String(Number(v) / 1000) : String(v);
+        }
       }
       if (data.distanceKm) updates.distanceKm = String(data.distanceKm);
       if (data.market?.pricePerKm && !f.priceOffered) updates.pricePerKm = String(data.market.pricePerKm);
@@ -137,6 +140,8 @@ export default function CreateCargoPage() {
 
     const dataToSend = {
       ...formData,
+      // У формі тонни, на сервер — кілограми
+      weightKg: String(Math.round(Number(String(formData.weightKg).replace(",", ".")) * 1000)),
       // Температуру не надсилаємо, якщо поле приховане
       tempMin: needsTemp ? formData.tempMin : "",
       tempMax: needsTemp ? formData.tempMax : "",
@@ -289,8 +294,8 @@ export default function CreateCargoPage() {
                 </select>
               </div>
               <div>
-                <label className={labelCls}>Вага (кг)</label>
-                <input type="number" min="1" placeholder="20000" required value={formData.weightKg} onChange={set("weightKg")} className={inputCls} />
+                <label className={labelCls}>Вага (тонн)</label>
+                <input type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="20" required value={formData.weightKg} onChange={set("weightKg")} className={inputCls} />
               </div>
               {showPallets && (
                 <div>

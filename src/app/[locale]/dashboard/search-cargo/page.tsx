@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { CargoFilters, CargoFilterState } from "./components/CargoFilters";
-import { bodyTypeLabel } from "../../../../lib/labels";
+import { bodyTypeLabel, tons } from "../../../../lib/labels";
 
 const initialFilters: CargoFilterState = {
   fromCity: "",
@@ -77,8 +77,8 @@ export default function SearchCargoPage() {
       const matchBody = !filters.bodyType || cargo.bodyType === filters.bodyType;
 
       const weight = Number(cargo.weightKg) || 0;
-      const matchWeightMin = !filters.weightMin || weight >= Number(filters.weightMin);
-      const matchWeightMax = !filters.weightMax || weight <= Number(filters.weightMax);
+      const matchWeightMin = !filters.weightMin || weight >= Number(filters.weightMin) * 1000;
+      const matchWeightMax = !filters.weightMax || weight <= Number(filters.weightMax) * 1000;
 
       const volume = Number(cargo.volumeM3) || 0;
       const matchVolumeMin = !filters.volumeMin || volume >= Number(filters.volumeMin);
@@ -167,7 +167,7 @@ export default function SearchCargoPage() {
                 </div>
 
                 <div className="mt-auto pt-4 border-t border-zinc-800 grid grid-cols-2 gap-2 text-sm text-zinc-300">
-                  <div>⚖️ Вага: <span className="font-bold">{cargo.weightKg} кг</span></div>
+                  <div>⚖️ Вага: <span className="font-bold">{tons(cargo.weightKg)}</span></div>
                   <div>🚚 Кузов: <span className="font-bold">{bodyTypeLabel(cargo.bodyType)}</span></div>
                   <div>📅 Дата: <span className="font-bold">{new Date(cargo.loadingDate).toLocaleDateString('uk-UA')}</span></div>
                   <div>👤 Замовник: <span className="font-bold">{cargo.customer?.name || "Анонім"}</span></div>
@@ -235,7 +235,7 @@ export default function SearchCargoPage() {
                   {autoVehicle ? (
                     <p className="text-zinc-300">
                       🚚 Поїде: <span className="font-bold text-white">{autoVehicle.plateNumber || bodyTypeLabel(autoVehicle.type)}</span>
-                      {" "}({bodyTypeLabel(autoVehicle.type)}, {autoVehicle.capacityKg} кг)
+                      {" "}({bodyTypeLabel(autoVehicle.type)}, {tons(autoVehicle.capacityKg)})
                     </p>
                   ) : null}
                   {autoVehicle && (
@@ -250,7 +250,7 @@ export default function SearchCargoPage() {
                     <div className="text-red-400 p-2 bg-red-400/10 rounded">
                       {myVehicles.length === 0
                         ? "У вас немає вільних машин. Додайте машину або поверніть її з ремонту."
-                        : `Немає вільної машини з кузовом «${bodyTypeLabel(selectedCargo.bodyType)}» і вантажопідйомністю від ${selectedCargo.weightKg} кг.`}
+                        : `Немає вільної машини з кузовом «${bodyTypeLabel(selectedCargo.bodyType)}» і вантажопідйомністю від ${tons(selectedCargo.weightKg)}.`}
                     </div>
                   )}
                 </div>

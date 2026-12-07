@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import BackgroundVideo from "../../components/BackgroundVideo";
-import { bodyTypeLabel } from "../../lib/labels";
+import { bodyTypeLabel, tons } from "../../lib/labels";
 import { useSession } from "next-auth/react";
 
 export default function Home() {
@@ -63,7 +63,7 @@ export default function Home() {
                   <div>
                     <h3 className="text-lg md:text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity}</h3>
                     <p className="text-sm md:text-base text-zinc-400">{cargo.title}</p>
-                    <p className="text-sm text-zinc-500 mt-1">⚖️ {cargo.weightKg} кг | 🚚 {bodyTypeLabel(cargo.bodyType)}</p>
+                    <p className="text-sm text-zinc-500 mt-1">⚖️ {tons(cargo.weightKg)} | 🚚 {bodyTypeLabel(cargo.bodyType)}</p>
                   </div>
                   <div className="md:text-right">
                     <p className="text-lg md:text-xl font-bold text-green-400">

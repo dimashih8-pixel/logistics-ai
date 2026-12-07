@@ -27,3 +27,7 @@ export const BODY_TYPES: [string, string][] = [
 
 const BODY_TYPE_MAP: Record<string, string> = Object.fromEntries(BODY_TYPES);
 export const bodyTypeLabel = (code: string) => BODY_TYPE_MAP[code] || code;
+
+/** Вага для людей: 5000 -> "5 т", 1500 -> "1,5 т", 300 -> "0,3 т" */
+export const tons = (kg: number | null | undefined) =>
+  kg == null ? "—" : `${(kg / 1000).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} т`;

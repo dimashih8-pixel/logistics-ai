@@ -50,6 +50,18 @@ export async function backfillVehicleCoords(where: { carrierId?: string } = {}, 
   }
 }
 
+/**
+ * Раніше вантажопідйомність вводили в кг, і багато хто писав тонни ("5" замість 5000) —
+ * такі машини не отримували жодного вантажу. Виправляємо їх раз на запуск сервера.
+ */
+let tonnesFixed = false;
+export async function fixTonnesCapacity() {
+  if (tonnesFixed) return;
+  tonnesFixed = true;
+  const r = await prisma.vehicle.updateMany({ where: { capacityKg: { lt: 100 } }, data: { capacityKg: { multiply: 1000 } } });
+  if (r.count) console.log(`Виправлено вантажопідйомність (тонни -> кг) у машин: ${r.count}`);
+}
+
 /** Знаходить і зберігає координати вантажу (місця завантаження і розвантаження) */
 export async function ensureCargoCoords(cargoId: string) {
   const cargo = await prisma.cargo.findUnique({ where: { id: cargoId } });
@@ -81,6 +93,7 @@ export async function dispatchCargo(cargoId: string, { widen = false } = {}) {
   if (!cargo || cargo.status !== "PUBLISHED") return { notified: 0, radiusKm: null as number | null };
 
   await backfillVehicleCoords().catch((e) => console.error("backfillVehicleCoords:", e));
+  await fixTonnesCapacity().catch((e) => console.error("fixTonnesCapacity:", e));
 
   const pickup: Point | null = cargo.fromLat != null && cargo.fromLng != null ? { lat: cargo.fromLat, lng: cargo.fromLng } : null;
 
@@ -241,6 +254,7 @@ const CARRIER_MAX_NEW = 20;
 export async function findCargosForCarrier(carrierId: string) {
   const carrier = await prisma.user.findUnique({ where: { id: carrierId }, select: { isOnline: true, role: true } });
   if (!carrier?.isOnline || carrier.role !== "CARRIER") return 0;
+  await fixTonnesCapacity().catch((e) => console.error("fixTonnesCapacity:", e));
 
   const vehicles = await prisma.vehicle.findMany({
     where: { carrierId, isAvailable: true, status: "ACTIVE" },
