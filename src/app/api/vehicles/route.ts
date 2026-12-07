@@ -5,7 +5,8 @@ import {
   validationError, serverError,
 } from "../../../lib/api";
 import { vehicleCreateSchema, vehicleStatusSchema, vehicleLocationSchema } from "../../../lib/validation";
-import { geocode } from "../../../lib/geo";
+import { geocode, geocodeDetailed } from "../../../lib/geo";
+import { backfillVehicleCoords } from "../../../lib/matching";
 
 // Свои машины текущего перевозчика
 export async function GET(req: Request) {
@@ -15,6 +16,9 @@ export async function GET(req: Request) {
 
     const carrierId = new URL(req.url).searchParams.get("carrierId");
     if (carrierId && carrierId !== user.id) return forbidden();
+
+    // Старі машини без координат — пробуємо знайти їх зараз
+    await backfillVehicleCoords({ carrierId: user.id }).catch((e) => console.error("backfill:", e));
 
     const vehicles = await prisma.vehicle.findMany({
       where: { carrierId: user.id },
@@ -82,7 +86,7 @@ export async function PATCH(req: Request) {
       const vehicle = await prisma.vehicle.findUnique({ where: { id: vehicleId }, select: { carrierId: true } });
       if (!vehicle || vehicle.carrierId !== user.id) return notFound("Машину не знайдено");
 
-      const point = await geocode(currentCity);
+      const { point, error: geoError } = await geocodeDetailed(currentCity);
       await prisma.vehicle.update({
         where: { id: vehicleId },
         data: {
@@ -93,7 +97,9 @@ export async function PATCH(req: Request) {
         },
       });
       return NextResponse.json({
-        message: point ? "Місцезнаходження оновлено" : "Місто збережено, але координати не знайдено — машину шукатимуть по всій Україні",
+        message: point
+          ? "Місцезнаходження оновлено"
+          : `Місто збережено, але координати не знайдено (${geoError}). Поки що машину шукатимуть по всій Україні.`,
         located: Boolean(point),
       });
     }

@@ -1,5 +1,5 @@
 import { prisma } from "./db";
-import { distancesTo, geocodePlace, straightKm, type Point } from "./geo";
+import { distancesTo, geocode, geocodePlace, straightKm, type Point } from "./geo";
 
 /**
  * AI-диспетчер: шукає машини для вантажу і надсилає перевізникам сповіщення.
@@ -21,6 +21,33 @@ const MAX_NOTIFY_PER_STEP = 25;
 
 export const radiusLabel = (r: number | null | undefined) =>
   r == null ? "ще не розпочато" : r === 0 ? "вся Україна" : `${r} км`;
+
+/**
+ * Машини, у яких місто вказане, а координат немає (додані до появи диспетчера
+ * або геокодер тоді не відповів) — пробуємо знайти координати зараз.
+ * Однакові міста запитуються один раз (і далі беруться з кешу).
+ */
+export async function backfillVehicleCoords(where: { carrierId?: string } = {}, limit = 10) {
+  const missing = await prisma.vehicle.findMany({
+    where: { ...where, currentLat: null, currentCity: { not: null } },
+    select: { id: true, currentCity: true },
+    take: limit,
+  });
+  const byCity = new Map<string, string[]>();
+  for (const v of missing) {
+    const city = v.currentCity!.trim();
+    if (city.length < 2) continue;
+    byCity.set(city, [...(byCity.get(city) ?? []), v.id]);
+  }
+  for (const [city, ids] of byCity) {
+    const point = await geocode(city);
+    if (!point) continue;
+    await prisma.vehicle.updateMany({
+      where: { id: { in: ids } },
+      data: { currentLat: point.lat, currentLng: point.lng, locationUpdatedAt: new Date() },
+    });
+  }
+}
 
 /** Знаходить і зберігає координати вантажу (місця завантаження і розвантаження) */
 export async function ensureCargoCoords(cargoId: string) {
@@ -51,6 +78,8 @@ export async function ensureCargoCoords(cargoId: string) {
 export async function dispatchCargo(cargoId: string, { widen = false } = {}) {
   const cargo = await ensureCargoCoords(cargoId);
   if (!cargo || cargo.status !== "PUBLISHED") return { notified: 0, radiusKm: null as number | null };
+
+  await backfillVehicleCoords().catch((e) => console.error("backfillVehicleCoords:", e));
 
   const pickup: Point | null = cargo.fromLat != null && cargo.fromLng != null ? { lat: cargo.fromLat, lng: cargo.fromLng } : null;
 
