@@ -49,7 +49,7 @@ export default function DashboardPage() {
     <div className="relative min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center gap-4 mb-8">
-          <h1 className="text-4xl font-bold text-white">
+          <h1 className="text-2xl md:text-4xl font-bold text-white">
             Вітаємо, {session?.user?.name}!
           </h1>
           {!isCustomer && (

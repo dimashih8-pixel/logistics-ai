@@ -29,20 +29,20 @@ export default function Home() {
       </div>
 
       {/* Контент */}
-      <div className="relative z-10 pt-32 px-4 pb-20">
-        <div className="max-w-6xl mx-auto text-center mb-16">
-          <h1 className="text-6xl md:text-8xl font-black mb-6 tracking-tight drop-shadow-2xl">
+      <div className="relative z-10 pt-24 md:pt-32 px-4 pb-16 md:pb-20">
+        <div className="max-w-6xl mx-auto text-center mb-10 md:mb-16">
+          <h1 className="text-4xl sm:text-6xl md:text-8xl font-black mb-4 md:mb-6 tracking-tight drop-shadow-2xl">
             LOGISTICS <span className="text-blue-500">AI</span>
           </h1>
-          <p className="text-xl md:text-2xl text-gray-200 mb-10 max-w-2xl mx-auto drop-shadow-lg">
+          <p className="text-base sm:text-xl md:text-2xl text-gray-200 mb-6 md:mb-10 max-w-2xl mx-auto drop-shadow-lg">
             Перша українська логістична біржа, яка працює на водія.
             Жодних гонок та чергувань — система сама надсилає замовлення.
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/uk/register" className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg rounded-xl transition shadow-lg">
+          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center">
+            <Link href="/uk/register" className="px-6 py-3 md:px-8 md:py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-base md:text-lg rounded-xl transition shadow-lg">
               Розмістити вантаж
             </Link>
-            <Link href="/uk/search" className="px-8 py-4 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/30 text-white font-bold text-lg rounded-xl transition">
+            <Link href="/uk/search" className="px-6 py-3 md:px-8 md:py-4 bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/30 text-white font-bold text-base md:text-lg rounded-xl transition">
               Знайти вантаж
             </Link>
           </div>
@@ -50,24 +50,24 @@ export default function Home() {
 
         {/* Список доступных грузов (Демо-режим) */}
         <div className="max-w-4xl mx-auto">
-          <div className="flex justify-between items-end mb-6">
-            <h2 className="text-3xl font-bold">Останні вантажі на біржі</h2>
-            <Link href="/uk/search" className="text-blue-400 hover:underline">Дивитись всі →</Link>
+          <div className="flex justify-between items-end gap-3 mb-4 md:mb-6">
+            <h2 className="text-xl md:text-3xl font-bold">Останні вантажі на біржі</h2>
+            <Link href="/uk/search" className="text-sm md:text-base whitespace-nowrap text-blue-400 hover:underline">Дивитись всі →</Link>
           </div>
 
           {loading ? (
             <p className="text-center text-zinc-400">Завантаження...</p>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3 md:space-y-4">
               {cargos.slice(0, 5).map((cargo) => (
-                <div key={cargo.id} className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 hover:border-zinc-600 transition-all">
+                <div key={cargo.id} className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 md:p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 hover:border-zinc-600 transition-all">
                   <div>
-                    <h3 className="text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity}</h3>
-                    <p className="text-zinc-400">{cargo.title}</p>
-                    <p className="text-sm text-zinc-500 mt-1">⚖️ {cargo.weightKg} кг | 🚚 {bodyTypeLabel(cargo.bodyType)}</p>
+                    <h3 className="text-lg md:text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity}</h3>
+                    <p className="text-sm md:text-base text-zinc-400">{cargo.title}</p>
+                    <p className="text-xs md:text-sm text-zinc-500 mt-1">⚖️ {cargo.weightKg} кг | 🚚 {bodyTypeLabel(cargo.bodyType)}</p>
                   </div>
-                  <div className="text-right">
-                    <p className="text-xl font-bold text-green-400">
+                  <div className="md:text-right">
+                    <p className="text-lg md:text-xl font-bold text-green-400">
                       {session ? (cargo.priceOffered ? `${cargo.priceOffered} грн` : "Договірна") : "Ціна прихована"}
                     </p>
                     {session ? (

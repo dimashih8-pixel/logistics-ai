@@ -31,7 +31,7 @@ export default function PublicSearchPage() {
     <div className="min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
       <div className="max-w-6xl mx-auto">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-4xl font-bold text-white">Доступні вантажі</h1>
+          <h1 className="text-2xl md:text-4xl font-bold text-white">Доступні вантажі</h1>
           <Link href="/uk" className="text-zinc-400 hover:text-white">← На головну</Link>
         </div>
 

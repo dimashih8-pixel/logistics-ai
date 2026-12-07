@@ -70,20 +70,20 @@ export function Navbar() {
   }, [userId]);
 
   return (
-    <nav className="absolute top-0 w-full z-50 flex justify-between items-center p-6 bg-gradient-to-b from-black/80 to-transparent text-white">
+    <nav className="absolute top-0 w-full z-50 flex justify-between items-center gap-2 px-4 py-3 md:p-6 bg-gradient-to-b from-black/80 to-transparent text-white">
       <GpsTracker />
-      <div className="text-2xl font-black">
+      <div className="text-lg md:text-2xl font-black whitespace-nowrap">
         <Link href="/uk">
           LOGISTICS <span className="text-blue-500">AI</span>
         </Link>
       </div>
       
-      <div className="flex items-center gap-6">
+      <div className="flex items-center gap-3 md:gap-6 text-sm md:text-base">
         {session ? (
           <>
             {/* Колокольчик с уведомлениями */}
             <Link href="/uk/dashboard/notifications" className="relative hover:text-blue-400 transition">
-              <Bell size={24} />
+              <Bell className="w-5 h-5 md:w-6 md:h-6" />
               {notifCount > 0 && (
                 <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold w-5 h-5 flex items-center justify-center rounded-full animate-pulse">
                   {notifCount}
@@ -92,28 +92,28 @@ export function Navbar() {
             </Link>
 
             {session.user?.role === "ADMIN" && (
-              <Link href="/uk/admin" className="px-3 py-1 bg-purple-600 hover:bg-purple-700 rounded-lg text-sm font-bold transition">Адмінпанель</Link>
+              <Link href="/uk/admin" className="px-2 py-1 md:px-3 bg-purple-600 hover:bg-purple-700 rounded-lg text-xs md:text-sm whitespace-nowrap font-bold transition">Адмінпанель</Link>
             )}
             <Link href="/uk/dashboard" className="text-sm text-gray-300 hover:text-white transition flex items-center">
-              Ви увійшли як: <span className="font-bold text-white ml-1">{session.user?.name}</span> 
-              <span className="ml-2 px-2 py-1 bg-blue-600 rounded text-xs">
+              <span className="hidden md:inline">Ви увійшли як: <span className="font-bold text-white ml-1">{session.user?.name}</span></span>
+              <span className="md:ml-2 px-2 py-1 bg-blue-600 rounded text-xs whitespace-nowrap">
                 {session.user?.role === "CUSTOMER" ? "Замовник" : session.user?.role === "ADMIN" ? "Адміністратор" : "Перевізник"}
               </span>
             </Link>
             
             <button 
               onClick={() => signOut({ callbackUrl: '/uk' })}
-              className="px-4 py-2 bg-red-500/20 text-red-400 border border-red-500/50 rounded-lg hover:bg-red-500/40 transition"
+              className="px-3 py-1.5 md:px-4 md:py-2 bg-red-500/20 text-red-400 border border-red-500/50 rounded-lg hover:bg-red-500/40 transition"
             >
               Вийти
             </button>
           </>
         ) : (
           <>
-            <Link href="/uk/login" className="hover:text-blue-400 transition">
+            <Link href="/uk/login" className="hover:text-blue-400 transition whitespace-nowrap">
               Увійти
             </Link>
-            <Link href="/uk/register" className="px-4 py-2 bg-blue-600 rounded-lg hover:bg-blue-700 transition">
+            <Link href="/uk/register" className="px-3 py-1.5 md:px-4 md:py-2 bg-blue-600 rounded-lg hover:bg-blue-700 transition whitespace-nowrap">
               Реєстрація
             </Link>
           </>
