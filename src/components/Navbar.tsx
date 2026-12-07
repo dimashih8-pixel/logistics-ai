@@ -91,10 +91,13 @@ export function Navbar() {
               )}
             </Link>
 
+            {session.user?.role === "ADMIN" && (
+              <Link href="/uk/admin" className="px-3 py-1 bg-purple-600 hover:bg-purple-700 rounded-lg text-sm font-bold transition">Адмінпанель</Link>
+            )}
             <Link href="/uk/dashboard" className="text-sm text-gray-300 hover:text-white transition flex items-center">
               Ви увійшли як: <span className="font-bold text-white ml-1">{session.user?.name}</span> 
               <span className="ml-2 px-2 py-1 bg-blue-600 rounded text-xs">
-                {session.user?.role === "CUSTOMER" ? "Замовник" : "Перевізник"}
+                {session.user?.role === "CUSTOMER" ? "Замовник" : session.user?.role === "ADMIN" ? "Адміністратор" : "Перевізник"}
               </span>
             </Link>
             

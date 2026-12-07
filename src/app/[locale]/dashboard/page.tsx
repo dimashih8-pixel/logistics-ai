@@ -36,6 +36,15 @@ export default function DashboardPage() {
 
   const isCustomer = session?.user?.role === "CUSTOMER";
 
+  if (session?.user?.role === "ADMIN") {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center gap-4">
+        <p>Ви увійшли як адміністратор.</p>
+        <Link href="/uk/admin" className="bg-purple-600 hover:bg-purple-700 px-6 py-3 rounded-xl font-bold">Відкрити адмінпанель</Link>
+      </div>
+    );
+  }
+
   return (
     <div className="relative min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
       <div className="max-w-6xl mx-auto">
