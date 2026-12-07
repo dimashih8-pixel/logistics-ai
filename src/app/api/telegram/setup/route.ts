@@ -2,10 +2,15 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "../../../../lib/api";
 import { appUrl, ensureTelegramSchema, tg, telegramConfigured } from "../../../../lib/telegram";
 
-// Адміністратор відкриває цю адресу один раз після додавання змінних — бот почне отримувати повідомлення
-export async function GET() {
-  const { error } = await requireAdmin();
-  if (error) return error;
+// Відкрити один раз після додавання змінних — бот почне отримувати повідомлення.
+// Доступ: адміністратор сайту або власник, який знає TELEGRAM_WEBHOOK_SECRET (?key=...)
+export async function GET(req: Request) {
+  const key = new URL(req.url).searchParams.get("key");
+  const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (!(secret && key === secret)) {
+    const { error } = await requireAdmin();
+    if (error) return error;
+  }
   if (!telegramConfigured()) return NextResponse.json({ ok: false, error: "Не задано TELEGRAM_BOT_TOKEN" });
   if (!process.env.TELEGRAM_WEBHOOK_SECRET) return NextResponse.json({ ok: false, error: "Не задано TELEGRAM_WEBHOOK_SECRET" });
 
