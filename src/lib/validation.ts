@@ -13,9 +13,17 @@ const optionalText = (max: number) =>
     z.string().trim().max(max).optional()
   );
 
+// Пароль: щонайменше 8 символів, літери і цифри
+export const passwordSchema = z
+  .string()
+  .min(8, "мінімум 8 символів")
+  .max(200)
+  .refine((p) => /[A-Za-zА-Яа-яІіЇїЄєҐґ]/.test(p) && /\d/.test(p), "пароль має містити літери і цифри");
+
 export const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email("невірний email"),
-  password: z.string().min(6, "мінімум 6 символів").max(200),
+  password: passwordSchema,
+  privacyAccepted: z.literal(true, { errorMap: () => ({ message: "потрібна згода з Політикою конфіденційності" }) }),
   name: z.string().trim().min(1, "обов'язкове поле").max(100),
   phone: optionalText(30),
   // Только эти две роли можно выбрать при регистрации. ADMIN — никогда.
@@ -152,4 +160,11 @@ export const disputeSchema = z.object({
 export const vehicleWaitRateSchema = z.object({
   vehicleId: z.string().min(1),
   waitRatePerHour: z.number().int("ціле число").min(0).max(100_000).nullable(),
+});
+
+export const emailOnlySchema = z.object({ email: z.string().trim().toLowerCase().email("невірний email") });
+export const tokenSchema = z.object({ token: z.string().min(20, "невірне посилання").max(200) });
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20, "невірне посилання").max(200),
+  password: passwordSchema,
 });

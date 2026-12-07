@@ -81,6 +81,11 @@ model User {
   role          Role      @default(CUSTOMER)
   name          String?
   phone         String?
+  emailVerified DateTime?                   // коли користувач підтвердив email за посиланням з листа
+  privacyAcceptedAt DateTime?               // згода з Політикою конфіденційності
+  failedLogins  Int       @default(0)       // невдалі спроби входу поспіль (захист від підбору пароля)
+  lockedUntil   DateTime?
+  passwordChangedAt DateTime?               // після зміни пароля старі сесії стають недійсними
   isVerified    Boolean   @default(false)   // документи перевірено адміністратором вручну
   verifiedAt    DateTime?
   verifiedNote  String?                     // що саме перевірено (для історії)
@@ -396,4 +401,22 @@ model AdminAction {
   createdAt   DateTime @default(now())
 
   @@index([targetType, targetId])
+}
+
+enum AuthTokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+// Одноразові посилання з листів. У базі лише SHA-256 хеш токена — сам токен є тільки в листі.
+model AuthToken {
+  id          String        @id @default(cuid())
+  userId      String
+  type        AuthTokenType
+  tokenHash   String        @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([userId, type])
 }

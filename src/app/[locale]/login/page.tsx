@@ -21,7 +21,14 @@ export default function LoginPage() {
     });
 
     if (res?.error) {
-      setError("Невірний email або пароль");
+      const code = (res as any).code;
+      setError(
+        code === "locked"
+          ? "Забагато невдалих спроб. Вхід тимчасово заблоковано на 15 хвилин — або відновіть пароль."
+          : code === "blocked"
+          ? "Акаунт заблоковано адміністратором."
+          : "Невірний email або пароль"
+      );
     } else {
       if (rememberMe) {
         // Set a cookie or local storage to remember the user
@@ -54,7 +61,10 @@ export default function LoginPage() {
           <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition">Увійти</button>
         </form>
 
-        <p className="text-gray-400 text-center mt-4">
+        <p className="text-center mt-4">
+          <Link href="/uk/forgot-password" className="text-blue-400 hover:underline text-sm">Забули пароль?</Link>
+        </p>
+        <p className="text-gray-400 text-center mt-2">
           Немає акаунту? <Link href="/uk/register" className="text-blue-400 hover:underline">Зареєструватися</Link>
         </p>
       </div>

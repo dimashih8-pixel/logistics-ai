@@ -6,6 +6,8 @@ import { getMessages, setRequestLocale } from 'next-intl/server';
 import { Providers } from '../../components/Providers';
 import { notFound } from 'next/navigation';
 import { isLocale } from '../../i18n/routing';
+import { EmailVerifyBanner } from '../../components/EmailVerifyBanner';
+import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: "LOGISTICS AI",
@@ -32,6 +34,11 @@ export default async function RootLayout(props: {
         <Providers>
           <NextIntlClientProvider messages={messages}>
            <Navbar /> {props.children}
+           <EmailVerifyBanner />
+           <footer className="bg-zinc-950 border-t border-zinc-900 text-zinc-500 text-xs py-6 px-4 text-center space-x-4">
+             <span>© {new Date().getFullYear()} LOGISTICS AI</span>
+             <Link href="/uk/privacy" className="hover:text-white underline">Політика конфіденційності</Link>
+           </footer>
           </NextIntlClientProvider>
         </Providers>
       </body>

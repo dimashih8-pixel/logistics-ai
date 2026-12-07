@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/db";
 import {
-  getCurrentUser, unauthorized, forbidden, validationError, serverError,
+  getCurrentUser, unauthorized, forbidden, validationError, serverError, requireVerifiedEmail,
 } from "../../../lib/api";
 import { cargoCreateSchema } from "../../../lib/validation";
 import { dispatchCargo, ensureCargoCoords } from "../../../lib/matching";
@@ -50,6 +50,8 @@ export async function POST(req: Request) {
     const user = await getCurrentUser();
     if (!user) return unauthorized();
     if (user.role !== "CUSTOMER") return forbidden("Створювати вантажі можуть лише замовники");
+    const notVerified = await requireVerifiedEmail(user.id);
+    if (notVerified) return notVerified;
 
     const parsed = cargoCreateSchema.safeParse(await req.json());
     if (!parsed.success) return validationError(parsed.error);

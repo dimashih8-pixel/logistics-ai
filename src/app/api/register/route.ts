@@ -3,6 +3,8 @@ import { prisma } from "../../../lib/db";
 import bcrypt from "bcryptjs";
 import { badRequest, validationError, serverError } from "../../../lib/api";
 import { registerSchema } from "../../../lib/validation";
+import { createToken } from "../../../lib/tokens";
+import { sendEmail, verifyEmailLetter, appUrl } from "../../../lib/email";
 
 export async function POST(req: Request) {
   try {
@@ -15,14 +17,28 @@ export async function POST(req: Request) {
     });
     if (existingUser) return badRequest("Користувач вже існує");
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    // bcrypt з вартістю 12 — повільний хеш, стійкий до перебору
+    const passwordHash = await bcrypt.hash(password, 12);
 
     const user = await prisma.user.create({
       // role уже проверена схемой: только CUSTOMER или CARRIER
-      data: { email, passwordHash, name, phone, role },
+      data: { email, passwordHash, name, phone, role, privacyAcceptedAt: new Date() },
     });
 
-    return NextResponse.json({ message: "Успішно", user: { id: user.id, email: user.email } }, { status: 201 });
+    // Лист для підтвердження email (посилання діє 24 години)
+    const token = await createToken(user.id, "VERIFY_EMAIL", 24 * 3600_000);
+    const letter = verifyEmailLetter(name, `${appUrl(req)}/uk/verify-email?token=${token}`);
+    const mail = await sendEmail(email, letter.subject, letter.html, letter.text);
+
+    return NextResponse.json(
+      {
+        message: "Успішно",
+        user: { id: user.id, email: user.email },
+        emailSent: mail.sent,
+        emailError: mail.error,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     return serverError("Помилка реєстрації:", error);
   }
