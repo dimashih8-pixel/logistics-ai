@@ -3,6 +3,7 @@ import { useSession, signOut } from "next-auth/react";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { Bell } from "lucide-react";
+import { GpsTracker } from "./GpsTracker";
 
 export function Navbar() {
   const { data: session } = useSession();
@@ -70,6 +71,7 @@ export function Navbar() {
 
   return (
     <nav className="absolute top-0 w-full z-50 flex justify-between items-center p-6 bg-gradient-to-b from-black/80 to-transparent text-white">
+      <GpsTracker />
       <div className="text-2xl font-black">
         <Link href="/uk">
           LOGISTICS <span className="text-blue-500">AI</span>

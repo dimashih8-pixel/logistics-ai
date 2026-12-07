@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
+import { GpsCard } from "../../../components/GpsCard";
 
 export default function DashboardPage() {
   const { data: session, status } = useSession();
@@ -25,6 +26,8 @@ export default function DashboardPage() {
     });
     if (res.ok) {
       setIsOnline(!isOnline); // Меняем кнопку сразу
+      // Онлайн/офлайн впливає на передачу геолокації
+      window.dispatchEvent(new Event("gps-settings-changed"));
     }
   };
 
@@ -56,7 +59,7 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
-        {/* ... остальной код с карточками оставь без изменений ... */}
+        {!isCustomer && <GpsCard isOnline={isOnline} />}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {isCustomer ? (

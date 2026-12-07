@@ -84,6 +84,14 @@ model User {
   isVerified    Boolean   @default(false)
   rating        Float     @default(0)
   isOnline      Boolean   @default(false)
+  // Геолокація перевізника — лише за його згодою (gpsEnabled)
+  gpsEnabled    Boolean   @default(false)
+  gpsConsentAt  DateTime?
+  lastLat       Float?
+  lastLng       Float?
+  lastAccuracyM Float?
+  locationAt    DateTime?
+  activeVehicleId String?   // машина, в якій зараз водій — їй передаються координати
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

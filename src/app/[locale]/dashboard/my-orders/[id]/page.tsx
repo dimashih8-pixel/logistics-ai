@@ -17,6 +17,16 @@ const STAGE_SHORT: Record<string, string> = {
   COMPLETED: "Завершено",
 };
 
+const minutesSince = (iso: string) => (Date.now() - new Date(iso).getTime()) / 60000;
+const timeAgo = (iso: string) => {
+  const m = Math.round(minutesSince(iso));
+  if (m < 1) return "щойно";
+  if (m < 60) return `${m} хв тому`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} год тому`;
+  return new Date(iso).toLocaleString("uk-UA");
+};
+
 export default function OrderDetailsPage() {
   const { id } = useParams();
   const router = useRouter();
@@ -36,6 +46,13 @@ export default function OrderDetailsPage() {
 
   useEffect(() => {
     if (id) loadOrder().finally(() => setLoading(false));
+  }, [id, loadOrder]);
+
+  // Поки замовлення в роботі — оновлюємо раз на хвилину (етапи і місцезнаходження машини)
+  useEffect(() => {
+    if (!id) return;
+    const t = setInterval(() => loadOrder(), 60_000);
+    return () => clearInterval(t);
   }, [id, loadOrder]);
 
   const showError = async (res: Response, fallback: string) => {
@@ -204,6 +221,40 @@ export default function OrderDetailsPage() {
             )}
           </div>
         </div>
+
+        {/* Де машина (GPS) */}
+        {order.tracking && (
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 mb-6">
+            <h2 className="text-xl font-bold text-blue-400 mb-3">📍 Де машина</h2>
+            {order.tracking.on ? (
+              <div className="space-y-2 text-zinc-300">
+                <p>
+                  {order.tracking.city ? <span className="text-white font-bold">{order.tracking.city}</span> : "Координати отримано"}
+                  {" · "}оновлено {timeAgo(order.tracking.at)}
+                  {order.tracking.accuracyM != null ? ` · точність ±${Math.round(order.tracking.accuracyM)} м` : ""}
+                </p>
+                {minutesSince(order.tracking.at) > 15 && (
+                  <p className="text-yellow-400 text-sm">Давно не оновлювалось — у водія, ймовірно, закритий сайт або немає зв'язку.</p>
+                )}
+                {order.tracking.otherVehicle && (
+                  <p className="text-yellow-400 text-sm">Водій зараз позначив іншу машину — координати можуть не відповідати цьому замовленню.</p>
+                )}
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${order.tracking.lat}&mlon=${order.tracking.lng}#map=13/${order.tracking.lat}/${order.tracking.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block text-blue-400 hover:underline"
+                >
+                  Відкрити на карті →
+                </a>
+              </div>
+            ) : (
+              <p className="text-zinc-400">
+                GPS водія вимкнено{order.tracking.city ? ` (останнє вказане місто: ${order.tracking.city})` : ""}. Стан перевезення видно з етапів, які перевізник відмічає вручну.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Чат */}
         <OrderChat orderId={String(id)} enabled={isConfirmedStage(order.status)} closed={order.status === "COMPLETED"} />

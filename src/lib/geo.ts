@@ -118,6 +118,46 @@ export async function geocode(query: string): Promise<Point | null> {
   return (await geocodeDetailed(query)).point;
 }
 
+/**
+ * Назва населеного пункту за координатами (для GPS водія).
+ * Кешуємо з округленням ~1 км, щоб не питати сервіс при кожному оновленні.
+ */
+export async function reverseGeocode(p: Point): Promise<string | null> {
+  const key = `rev:${p.lat.toFixed(2)},${p.lng.toFixed(2)}`;
+  const cached = await prisma.geoCache.findUnique({ where: { query: key } });
+  if (cached) return cached.label;
+
+  let name: string | null = null;
+  try {
+    const apiKey = process.env.ORS_API_KEY;
+    if (apiKey) {
+      const url =
+        `https://api.openrouteservice.org/geocode/reverse?size=1&lang=uk&layers=locality,localadmin,county` +
+        `&point.lat=${p.lat}&point.lon=${p.lng}&api_key=${encodeURIComponent(apiKey)}`;
+      const res = await fetchWithTimeout(url, { headers: { Accept: "application/json" } });
+      if (res.ok) {
+        const props = (await res.json())?.features?.[0]?.properties;
+        name = props?.locality || props?.localadmin || props?.name || null;
+      }
+    }
+    if (!name) {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=uk&lat=${p.lat}&lon=${p.lng}`;
+      const res = await fetchWithTimeout(url, { headers: { "User-Agent": "LogisticsAI/1.0 (logistics-ai on Vercel)" } });
+      if (res.ok) {
+        const a = (await res.json())?.address;
+        name = a?.city || a?.town || a?.village || a?.municipality || a?.county || null;
+      }
+    }
+  } catch (e) {
+    console.error("Зворотне геокодування не вдалося:", e);
+  }
+
+  if (name) {
+    await prisma.geoCache.create({ data: { query: key, lat: p.lat, lng: p.lng, label: name } }).catch(() => {});
+  }
+  return name;
+}
+
 /** Спершу точна адреса в місті, якщо не знайшлася — просто місто */
 export async function geocodePlace(city: string, address?: string | null) {
   if (address) {
