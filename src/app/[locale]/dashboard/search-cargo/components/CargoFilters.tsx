@@ -75,7 +75,7 @@ export function CargoFilters({ filters, onChange }: Props) {
 
         {/* Вес */}
         <div>
-          <label className="block text-zinc-400 text-xs mb-1">Вага (кг)</label>
+          <label className="block text-zinc-400 text-xs mb-1">Вага (т)</label>
           <div className="flex gap-2">
             <input
               type="number"

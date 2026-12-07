@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { bodyTypeLabel } from "../../../../lib/labels";
+import { bodyTypeLabel, tons } from "../../../../lib/labels";
 import { suggestWaitRate } from "../../../../lib/downtime";
 
 export default function MyVehiclesPage() {
@@ -119,7 +119,7 @@ export default function MyVehiclesPage() {
                 </div>
                 
                 <div className="text-xs text-zinc-300 space-y-1.5 mb-4">
-                  <p>⚖️ Вантажопідйомність: <span className="font-bold">{(v.capacityKg / 1000).toLocaleString("uk-UA")} т</span></p>
+                  <p>⚖️ Вантажопідйомність: <span className="font-bold">{tons(v.capacityKg)}</span></p>
                   <p>
                     ⏱ Простій: <span className="font-bold">{v.waitRatePerHour != null ? `${v.waitRatePerHour} грн/год` : "не вказано"}</span>{" "}
                     <button onClick={() => changeWaitRate(v.id, v.waitRatePerHour, v.capacityKg)} className="text-blue-400 hover:underline">змінити</button>
