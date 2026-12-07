@@ -115,3 +115,15 @@ export const orderRespondSchema = z.object({
 export const messageSchema = z.object({
   text: z.string().trim().min(1, "порожнє повідомлення").max(2000),
 });
+
+// GPS водія
+export const locationSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  accuracy: z.number().nonnegative().max(100_000).optional(),
+});
+
+export const gpsSettingsSchema = z.object({
+  gpsEnabled: z.boolean().optional(),
+  activeVehicleId: z.string().min(1).nullable().optional(),
+});

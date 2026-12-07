@@ -31,11 +31,39 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         })
       : null;
 
+    // Де машина — лише поки замовлення в роботі (після доставки показ припиняється)
+    const ACTIVE = ["CONFIRMED", "ARRIVED_LOADING", "LOADED", "IN_TRANSIT", "ARRIVED_UNLOADING"];
+    let tracking: any = null;
+    if (ACTIVE.includes(order.status)) {
+      const carrier = await prisma.user.findUnique({
+        where: { id: order.carrierId },
+        select: { gpsEnabled: true, isOnline: true, lastLat: true, lastLng: true, lastAccuracyM: true, locationAt: true, activeVehicleId: true },
+      });
+      const vehicleLoc = order.vehicleId
+        ? await prisma.vehicle.findUnique({ where: { id: order.vehicleId }, select: { currentCity: true } })
+        : null;
+      if (carrier?.gpsEnabled && carrier.lastLat != null && carrier.locationAt) {
+        tracking = {
+          on: true,
+          lat: carrier.lastLat,
+          lng: carrier.lastLng,
+          accuracyM: carrier.lastAccuracyM,
+          at: carrier.locationAt,
+          city: vehicleLoc?.currentCity ?? null,
+          // Якщо водій зараз в іншій машині — попереджаємо
+          otherVehicle: Boolean(order.vehicleId && carrier.activeVehicleId && carrier.activeVehicleId !== order.vehicleId),
+        };
+      } else {
+        tracking = { on: false, city: vehicleLoc?.currentCity ?? null };
+      }
+    }
+
     // Контакти відкриваються лише після підтвердження перевізником
     const open = isConfirmedStage(order.status);
     return NextResponse.json({
       ...order,
       vehicle,
+      tracking,
       contactsOpen: open,
       cargo: { ...order.cargo, contactPhone: open ? order.cargo.contactPhone : null },
       customer: { name: order.customer.name, phone: open ? order.customer.phone : null },
