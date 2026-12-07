@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { suggestWaitRate } from "../../../../lib/downtime";
 
 export default function AddVehiclePage() {
   const { data: session } = useSession();
@@ -18,6 +19,7 @@ export default function AddVehiclePage() {
     currentCity: "",
     notes: "",
     hasGps: false,
+    waitRatePerHour: "",
   });
   const [error, setError] = useState("");
 
@@ -106,6 +108,21 @@ export default function AddVehiclePage() {
                     {formData.capacityKg} кг — це дуже мало. Можливо, ви мали на увазі {Number(formData.capacityKg) * 1000} кг ({formData.capacityKg} т)?
                   </p>
                 )}
+              </div>
+              <div>
+                <label className="block text-zinc-400 text-sm mb-2">Ставка простою (грн/год)</label>
+                <input
+                  type="number"
+                  min="0"
+                  placeholder={formData.capacityKg ? String(suggestWaitRate(Number(formData.capacityKg))) : "500"}
+                  value={formData.waitRatePerHour}
+                  onChange={(e) => setFormData({ ...formData, waitRatePerHour: e.target.value })}
+                  className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition"
+                />
+                <p className="text-zinc-500 text-xs mt-1">
+                  Скільки коштує година очікування на завантаженні чи розвантаженні. Перша година безкоштовна, далі — кожна розпочата година.
+                  Замовник бачить ставку у вашій пропозиції. Порожньо — простій не оплачується.
+                </p>
               </div>
               <div>
                 <label className="block text-zinc-400 text-sm mb-2">Об'єм (м³)</label>

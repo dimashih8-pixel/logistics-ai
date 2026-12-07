@@ -237,7 +237,16 @@ export default function SearchCargoPage() {
                       🚚 Поїде: <span className="font-bold text-white">{autoVehicle.plateNumber || bodyTypeLabel(autoVehicle.type)}</span>
                       {" "}({bodyTypeLabel(autoVehicle.type)}, {autoVehicle.capacityKg} кг)
                     </p>
-                  ) : (
+                  ) : null}
+                  {autoVehicle && (
+                    <p className="text-zinc-400 mt-1">
+                      ⏱ Простій:{" "}
+                      {autoVehicle.waitRatePerHour != null
+                        ? `${autoVehicle.waitRatePerHour} грн/год після першої безкоштовної години`
+                        : "ставку не вказано — простій не оплачуватиметься. Вкажіть її в «Мій автопарк»."}
+                    </p>
+                  )}
+                  {!autoVehicle && (
                     <div className="text-red-400 p-2 bg-red-400/10 rounded">
                       {myVehicles.length === 0
                         ? "У вас немає вільних машин. Додайте машину або поверніть її з ремонту."

@@ -127,6 +127,7 @@ export default function CargoDetailsPage() {
                   <th className="p-4">Ціна</th>
                   <th className="p-4">Відстань до завантаження</th>
                   <th className="p-4">Прибуття</th>
+                  <th className="p-4">Простій</th>
                   <th className="p-4">Оцінка</th>
                   <th className="p-4">Рейтинг</th>
                   <th className="p-4">Завершено</th>
@@ -157,6 +158,7 @@ export default function CargoDetailsPage() {
                       </td>
                       <td className="p-4 text-zinc-300 whitespace-nowrap">{fmtDist(offer.distanceKm, offer.distanceIsRoad)}</td>
                       <td className="p-4 text-zinc-300 whitespace-nowrap">{offer.etaHours != null ? `≈ ${offer.etaHours} год` : "—"}</td>
+                      <td className="p-4 text-zinc-300 whitespace-nowrap">{offer.waitRatePerHour != null ? `${offer.waitRatePerHour} грн/год` : "не оплачується"}</td>
                       <td className="p-4 whitespace-nowrap" title={offer.rec?.reasons?.join("\n")}>
                         {offer.rec ? (
                           <span className={offer.rec.best ? "text-green-400 font-bold" : "text-zinc-300"}>
@@ -214,6 +216,12 @@ export default function CargoDetailsPage() {
               <p><span className="text-zinc-500">Перевізник:</span> {chosen.carrier?.name || "Невідомо"}</p>
               <p><span className="text-zinc-500">Транспорт:</span> {chosen.vehicle ? `${chosen.vehicle.plateNumber || "Без номеру"} · ${chosen.vehicle.capacityKg} кг` : "—"}</p>
               <p><span className="text-zinc-500">Ціна:</span> <span className="font-bold text-green-400">{chosen.price} грн</span></p>
+              <p>
+                <span className="text-zinc-500">Простій:</span>{" "}
+                {chosen.waitRatePerHour != null
+                  ? `перша година безкоштовна, далі ${chosen.waitRatePerHour} грн за кожну розпочату годину — додається до ціни`
+                  : "не оплачується"}
+              </p>
             </div>
             <p className="text-zinc-400 text-sm mb-6">
               Перевізник отримає сповіщення і має підтвердити замовлення. До його відповіді замовлення не вважається підтвердженим.

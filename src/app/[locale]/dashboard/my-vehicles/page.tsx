@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { bodyTypeLabel } from "../../../../lib/labels";
+import { suggestWaitRate } from "../../../../lib/downtime";
 
 export default function MyVehiclesPage() {
   const { data: session } = useSession();
@@ -57,6 +58,24 @@ export default function MyVehiclesPage() {
     window.location.reload();
   };
 
+  const changeWaitRate = async (id: string, current: number | null, capacityKg: number) => {
+    const input = window.prompt(
+      "Ставка простою, грн за годину (перша година безкоштовна). Порожньо — не оплачується:",
+      current != null ? String(current) : String(suggestWaitRate(capacityKg))
+    );
+    if (input === null) return;
+    const value = input.trim() === "" ? null : Number(input);
+    if (value !== null && (!Number.isInteger(value) || value < 0)) return alert("Введіть ціле число гривень");
+    const res = await fetch("/api/vehicles", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vehicleId: id, waitRatePerHour: value }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return alert(data.error || "Помилка");
+    window.location.reload();
+  };
+
   const toggleRepair = async (id: string, currentStatus: string) => {
     const newStatus = currentStatus === "IN_REPAIR" ? "ACTIVE" : "IN_REPAIR";
     const res = await fetch("/api/vehicles", {
@@ -101,6 +120,10 @@ export default function MyVehiclesPage() {
                 
                 <div className="text-xs text-zinc-300 space-y-1.5 mb-4">
                   <p>⚖️ Вантажопідйомність: <span className="font-bold">{v.capacityKg} кг</span></p>
+                  <p>
+                    ⏱ Простій: <span className="font-bold">{v.waitRatePerHour != null ? `${v.waitRatePerHour} грн/год` : "не вказано"}</span>{" "}
+                    <button onClick={() => changeWaitRate(v.id, v.waitRatePerHour, v.capacityKg)} className="text-blue-400 hover:underline">змінити</button>
+                  </p>
                   {v.capacityKg < 100 && (
                     <p className="text-yellow-400">Лише {v.capacityKg} кг — диспетчер не запропонує цій машині звичайні вантажі. Якщо це тонни, видаліть і додайте машину знову ({v.capacityKg * 1000} кг).</p>
                   )}

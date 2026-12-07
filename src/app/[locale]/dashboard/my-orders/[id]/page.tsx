@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { translateStatus, ORDER_STAGES, nextActions, isConfirmedStage } from "../../../../../lib/orderStatus";
 import { OrderReviews, ComplaintButton } from "../../../../../components/OrderReputation";
+import { DowntimeBlock } from "../../../../../components/DowntimeBlock";
 
 const STAGE_SHORT: Record<string, string> = {
   PUBLISHED: "Опубліковано",
@@ -195,7 +196,10 @@ export default function OrderDetailsPage() {
             )}
             {c.requirements && <p className="text-white"><span className="text-zinc-400">Вимоги:</span> {c.requirements}</p>}
             <p className="text-white"><span className="text-zinc-400">Дата завантаження:</span> {new Date(c.loadingDate).toLocaleDateString("uk-UA")}</p>
-            <p className="text-white"><span className="text-zinc-400">Ціна:</span> <span className="font-bold text-green-400">{order.finalPrice} грн</span></p>
+            <p className="text-white">
+              <span className="text-zinc-400">Ціна:</span> <span className="font-bold text-green-400">{order.finalPrice} грн</span>
+              {order.waitCharge > 0 && <span className="text-zinc-400"> + простій {order.waitCharge} грн = <span className="text-green-400 font-bold">{order.finalPrice + order.waitCharge} грн</span></span>}
+            </p>
             {c.mode === "DOCUMENTS" && (
               <p className="text-yellow-400 text-sm">Оформлення з документами. Завантаження документів з'явиться на етапі «Документи».</p>
             )}
@@ -222,6 +226,9 @@ export default function OrderDetailsPage() {
             )}
           </div>
         </div>
+
+        {/* Простій на завантаженні / розвантаженні */}
+        {isConfirmedStage(order.status) && <DowntimeBlock order={order} isCarrier={isCarrier} onChanged={loadOrder} />}
 
         {/* Відгуки — після завершення */}
         {session?.user?.id && <OrderReviews order={order} myId={session.user.id} onChanged={loadOrder} />}
