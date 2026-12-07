@@ -1,10 +1,11 @@
+import type { Offer } from "@prisma/client";
 import { prisma } from "./db";
 import { distancesTo } from "./geo";
 import { ensureCargoCoords } from "./matching";
 import { appUrl, esc, notifyUser } from "./telegram";
 
 export type OfferResult =
-  | { ok: true; offer: Awaited<ReturnType<typeof prisma.offer.create>>; updated: boolean }
+  | { ok: true; offer: Offer; updated: boolean }
   | { ok: false; status: 403 | 404 | 409; error: string };
 
 /**
