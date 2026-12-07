@@ -9,7 +9,43 @@ const CATEGORY_CODES = [
 ];
 const BODY_CODES = BODY_TYPES.map(([code]) => code);
 // Перша модель — з налаштувань або швидка дешева; якщо її вимкнули, пробуємо наступну
-const MODELS = [process.env.GEMINI_MODEL, "gemini-3.1-flash-lite", "gemini-2.5-flash"].filter(Boolean) as string[];
+const MODELS = [
+  process.env.GEMINI_MODEL,
+  "gemini-flash-lite-latest",
+  "gemini-flash-latest",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash",
+].filter(Boolean) as string[];
+
+// Модель, яка точно спрацювала, — запам'ятовуємо до перезапуску сервера
+let workingModel: string | null = null;
+
+/** Питаємо в Google, які моделі доступні цьому ключу, і обираємо швидку текстову */
+async function discoverModels(key: string): Promise<string[]> {
+  try {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", {
+      headers: { "x-goog-api-key": key },
+    });
+    if (!res.ok) {
+      console.error("Gemini список моделей:", res.status, (await res.text().catch(() => "")).slice(0, 300));
+      return [];
+    }
+    const data = await res.json();
+    const names: string[] = (data.models || [])
+      .filter((m: any) => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map((m: any) => String(m.name).replace(/^models\//, ""))
+      .filter((n: string) => n.includes("flash") && !/image|tts|live|audio|vision|embed|transcribe|omni|robotics/.test(n));
+    // Спершу стабільні, потім preview; серед них lite (дешевші й швидші)
+    const score = (n: string) => (n.includes("preview") || n.includes("exp") ? 2 : 0) + (n.includes("lite") ? 0 : 1);
+    names.sort((a, b) => score(a) - score(b));
+    console.log("Gemini: доступні моделі", names.join(", "));
+    return names;
+  } catch (e) {
+    console.error("Gemini список моделей недоступний:", e);
+    return [];
+  }
+}
 
 export type ParsedCargo = {
   fromCity?: string;
@@ -106,7 +142,13 @@ export async function parseCargoText(text: string): Promise<ParsedCargo> {
 
   let lastStatus = 0;
   let lastText = "";
-  for (const model of MODELS) {
+  const tried = new Set<string>();
+  let candidates = workingModel ? [workingModel, ...MODELS] : [...MODELS];
+  let discovered = false;
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    if (tried.has(model)) continue;
+    tried.add(model);
     for (const way of AUTH_WAYS) {
       let res: Response;
       try {
@@ -117,6 +159,7 @@ export async function parseCargoText(text: string): Promise<ParsedCargo> {
       if (res.ok) {
         const data = await res.json();
         const raw = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "{}";
+        workingModel = model;
         console.log(`ШІ-диспетчер: модель ${model}, ключ через ${way}`);
         try {
           return clean(JSON.parse(raw));
@@ -132,6 +175,11 @@ export async function parseCargoText(text: string): Promise<ParsedCargo> {
       // Модель недоступна або в неї вичерпано ліміт — пробуємо наступну модель
       break;
     }
+    // Жодна з відомих моделей не підійшла — питаємо в Google список доступних
+    if (i === candidates.length - 1 && !discovered && (lastStatus === 404 || lastStatus === 429)) {
+      discovered = true;
+      candidates = [...candidates, ...(await discoverModels(key)).filter((m) => !tried.has(m)).slice(0, 5)];
+    }
   }
 
   if (lastStatus === 401 || lastStatus === 403) {
@@ -139,6 +187,9 @@ export async function parseCargoText(text: string): Promise<ParsedCargo> {
   }
   if (lastStatus === 429) {
     throw new AiError("Ліміт безкоштовних запитів Gemini вичерпано (429). Спробуйте пізніше", lastText);
+  }
+  if (lastStatus === 404) {
+    throw new AiError("Google не знайшов жодної доступної моделі Gemini для цього ключа (404)", lastText);
   }
   throw new AiError(`Помилка ШІ (${lastStatus || "немає зв'язку"})`, lastText);
 }
