@@ -77,7 +77,12 @@ export const cargoCreateSchema = z
 
 export const vehicleCreateSchema = z.object({
   type: z.nativeEnum(BodyType),
-  capacityKg: z.coerce.number().int("ціле число").positive("має бути більше 0").max(200_000),
+  // Менше 100 — це точно тонни (вантажівок на 5 кг не буває), переводимо в кг
+  capacityKg: z.coerce
+    .number()
+    .positive("має бути більше 0")
+    .transform((n) => Math.round(n < 100 ? n * 1000 : n))
+    .pipe(z.number().max(200_000)),
   lengthM: optionalNumber,
   widthM: optionalNumber,
   heightM: optionalNumber,

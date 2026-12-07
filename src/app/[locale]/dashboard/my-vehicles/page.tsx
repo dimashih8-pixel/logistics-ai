@@ -119,14 +119,12 @@ export default function MyVehiclesPage() {
                 </div>
                 
                 <div className="text-xs text-zinc-300 space-y-1.5 mb-4">
-                  <p>⚖️ Вантажопідйомність: <span className="font-bold">{v.capacityKg} кг</span></p>
+                  <p>⚖️ Вантажопідйомність: <span className="font-bold">{(v.capacityKg / 1000).toLocaleString("uk-UA")} т</span></p>
                   <p>
                     ⏱ Простій: <span className="font-bold">{v.waitRatePerHour != null ? `${v.waitRatePerHour} грн/год` : "не вказано"}</span>{" "}
                     <button onClick={() => changeWaitRate(v.id, v.waitRatePerHour, v.capacityKg)} className="text-blue-400 hover:underline">змінити</button>
                   </p>
-                  {v.capacityKg < 100 && (
-                    <p className="text-yellow-400">Лише {v.capacityKg} кг — диспетчер не запропонує цій машині звичайні вантажі. Якщо це тонни, видаліть і додайте машину знову ({v.capacityKg * 1000} кг).</p>
-                  )}
+
                   <p>
                     📍 Поточне місто: <span className="font-bold">{v.currentCity || "Не вказано"}</span>{" "}
                     <button onClick={() => changeLocation(v.id, v.currentCity)} className="text-blue-400 hover:underline">змінити</button>

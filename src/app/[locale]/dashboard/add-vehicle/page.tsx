@@ -30,7 +30,8 @@ export default function AddVehiclePage() {
     const res = await fetch("/api/vehicles", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(formData),
+      // У формі тонни, на сервер — кілограми
+      body: JSON.stringify({ ...formData, capacityKg: String(Math.round(Number(String(formData.capacityKg).replace(",", ".")) * 1000)) }),
     });
 
     if (res.ok) {
@@ -100,21 +101,16 @@ export default function AddVehiclePage() {
             <h2 className="text-xl font-bold text-blue-400 mb-4 flex items-center gap-2">📏 Характеристики транспортного засобу</h2>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
               <div>
-                <label className="block text-zinc-400 text-sm mb-2">Вантажопідйомність (кг)</label>
-                <input type="number" placeholder="20000" required onChange={(e) => setFormData({...formData, capacityKg: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
-                <p className="text-zinc-500 text-xs mt-1">У кілограмах: 20 т = 20000 кг.</p>
-                {Number(formData.capacityKg) > 0 && Number(formData.capacityKg) < 100 && (
-                  <p className="text-yellow-400 text-xs mt-1">
-                    {formData.capacityKg} кг — це дуже мало. Можливо, ви мали на увазі {Number(formData.capacityKg) * 1000} кг ({formData.capacityKg} т)?
-                  </p>
-                )}
+                <label className="block text-zinc-400 text-sm mb-2">Вантажопідйомність (тонн)</label>
+                <input type="number" inputMode="decimal" step="0.1" min="0.1" max="200" placeholder="20" required onChange={(e) => setFormData({...formData, capacityKg: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
+                <p className="text-zinc-500 text-xs mt-1">У тоннах: 1,5 т — бус, 5 т — малотоннажник, 20 т — фура.</p>
               </div>
               <div>
                 <label className="block text-zinc-400 text-sm mb-2">Ставка простою (грн/год)</label>
                 <input
                   type="number"
                   min="0"
-                  placeholder={formData.capacityKg ? String(suggestWaitRate(Number(formData.capacityKg))) : "500"}
+                  placeholder={formData.capacityKg ? String(suggestWaitRate(Number(formData.capacityKg) * 1000)) : "500"}
                   value={formData.waitRatePerHour}
                   onChange={(e) => setFormData({ ...formData, waitRatePerHour: e.target.value })}
                   className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition"
