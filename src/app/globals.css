@@ -30,3 +30,13 @@
 .animate-truck-reverse {
   animation: drive-in-reverse 8s infinite ease-in-out;
 }
+/* Прячем системную кнопку ▶️ на фоновых видео (iOS Safari) */
+.bg-video::-webkit-media-controls,
+.bg-video::-webkit-media-controls-panel,
+.bg-video::-webkit-media-controls-play-button,
+.bg-video::-webkit-media-controls-start-playback-button,
+.bg-video::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  -webkit-appearance: none;
+  opacity: 0 !important;
+}

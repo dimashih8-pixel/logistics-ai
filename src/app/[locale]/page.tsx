@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import BackgroundVideo from "../../components/BackgroundVideo";
 import { bodyTypeLabel } from "../../lib/labels";
 import { useSession } from "next-auth/react";
 
@@ -22,9 +23,7 @@ export default function Home() {
     <main className="relative min-h-screen bg-zinc-950 text-white">
       {/* Видео на фоне (только для верхней части) */}
       <div className="absolute top-0 left-0 w-full h-[60vh] overflow-hidden z-0">
-        <video autoPlay loop muted playsInline className="w-full h-full object-cover opacity-40">
-          <source src="/hero.mp4" type="video/mp4" />
-        </video>
+        <BackgroundVideo src="/hero.mp4" poster="/hero-poster.jpg" className="w-full h-full object-cover opacity-40" />
         <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/50 to-zinc-950"></div>
       </div>
 
