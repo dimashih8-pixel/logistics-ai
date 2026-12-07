@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/db";
 import { getCurrentUser, unauthorized, forbidden, badRequest, serverError } from "../../../../lib/api";
-import { aiConfigured, parseCargoText } from "../../../../lib/ai";
+import { aiConfigured, parseCargoText, AiError } from "../../../../lib/ai";
 import { distanceBetween, geocodePlace } from "../../../../lib/geo";
 
 // Не більше 20 розборів на годину з одного акаунта (захист безкоштовного ліміту Gemini)
@@ -53,7 +53,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Забагато запитів. Спробуйте за годину" }, { status: 429 });
     }
 
-    const fields = await parseCargoText(text);
+    let fields;
+    try {
+      fields = await parseCargoText(text);
+    } catch (e) {
+      if (e instanceof AiError) {
+        console.error("ШІ-диспетчер:", e.message);
+        return NextResponse.json({ error: e.userMessage }, { status: 502 });
+      }
+      throw e;
+    }
 
     // Відстань і ринкова ціна — якщо відомі обидва міста
     let distanceKm: number | null = null;
