@@ -45,6 +45,7 @@ export async function POST(req: Request) {
             offerId: offer.id,
             vehicleId: offer.vehicleId,
             finalPrice: offer.price,
+            waitRatePerHour: offer.waitRatePerHour,
             status: "CARRIER_SELECTED",
             events: {
               create: { status: "CARRIER_SELECTED", actorId: user.id, note: "Замовник обрав перевізника" },

@@ -4,7 +4,7 @@ import {
   getCurrentUser, unauthorized, forbidden, notFound, badRequest, conflict,
   validationError, serverError,
 } from "../../../lib/api";
-import { vehicleCreateSchema, vehicleStatusSchema, vehicleLocationSchema } from "../../../lib/validation";
+import { vehicleCreateSchema, vehicleStatusSchema, vehicleLocationSchema, vehicleWaitRateSchema } from "../../../lib/validation";
 import { geocode, geocodeDetailed } from "../../../lib/geo";
 import { backfillVehicleCoords, findCargosForCarrier } from "../../../lib/matching";
 
@@ -60,6 +60,7 @@ export async function POST(req: Request) {
         currentCity: d.currentCity,
         notes: d.notes,
         hasGps: d.hasGps,
+        waitRatePerHour: d.waitRatePerHour ?? null,
         status: "ACTIVE",
       },
     });
@@ -78,6 +79,18 @@ export async function PATCH(req: Request) {
     if (!user) return unauthorized();
 
     const body = await req.json();
+
+    // Ставка простою
+    if (body?.waitRatePerHour !== undefined) {
+      const parsed = vehicleWaitRateSchema.safeParse(body);
+      if (!parsed.success) return validationError(parsed.error);
+      const result = await prisma.vehicle.updateMany({
+        where: { id: parsed.data.vehicleId, carrierId: user.id },
+        data: { waitRatePerHour: parsed.data.waitRatePerHour },
+      });
+      if (result.count === 0) return notFound("Машину не знайдено");
+      return NextResponse.json({ message: "Ставку простою збережено. Для нових пропозицій." });
+    }
 
     if (body?.currentCity !== undefined) {
       const parsed = vehicleLocationSchema.safeParse(body);

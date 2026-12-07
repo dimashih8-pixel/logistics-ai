@@ -36,7 +36,8 @@ type Side = "carrier" | "customer" | "any";
 // Переход CARRIER_SELECTED -> CONFIRMED идёт отдельно, через ответ перевозчика (/respond).
 export const TRANSITIONS: Record<string, { from: string[]; by: Side; action: string }> = {
   ARRIVED_LOADING: { from: ["CONFIRMED"], by: "carrier", action: "Прибув на завантаження" },
-  LOADED: { from: ["ARRIVED_LOADING"], by: "carrier", action: "Завантажено" },
+  // Завантаження може відмітити будь-яка сторона — так таймер простою не "затягне" жодна з них
+  LOADED: { from: ["ARRIVED_LOADING"], by: "any", action: "Завантажено" },
   IN_TRANSIT: { from: ["LOADED"], by: "carrier", action: "Відправився" },
   ARRIVED_UNLOADING: { from: ["IN_TRANSIT"], by: "carrier", action: "Прибув на розвантаження" },
   DELIVERED: { from: ["ARRIVED_UNLOADING"], by: "customer", action: "Підтвердити отримання" },
