@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -61,6 +61,59 @@ export default function CreateCargoPage() {
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
 
+  // ШІ-диспетчер: вантаж описують звичайним текстом, форма заповнюється сама
+  const [aiEnabled, setAiEnabled] = useState(false);
+  const [aiText, setAiText] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiResult, setAiResult] = useState<{ filled: number; distanceKm: number | null; distanceIsRoad: boolean; suggestedPrice: number | null; pricePerKm: number | null; samples: number } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/ai/parse-cargo").then((r) => r.json()).then((d) => setAiEnabled(Boolean(d.enabled))).catch(() => {});
+  }, []);
+
+  const runAi = async () => {
+    setAiError("");
+    setAiResult(null);
+    setAiBusy(true);
+    try {
+      const res = await fetch("/api/ai/parse-cargo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: aiText }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAiError(data.error || "Не вдалося розібрати текст");
+        return;
+      }
+      const f = data.fields || {};
+      const updates: Record<string, string> = {};
+      for (const [k, v] of Object.entries(f)) {
+        if (k in formData && v !== null && v !== undefined && v !== "") updates[k] = String(v);
+      }
+      if (data.distanceKm) updates.distanceKm = String(data.distanceKm);
+      if (data.market?.pricePerKm && !f.priceOffered) updates.pricePerKm = String(data.market.pricePerKm);
+      if (data.suggestedPrice && !f.priceOffered) updates.priceOffered = String(data.suggestedPrice);
+      // Небезпечний вантаж — лише з документами
+      if (updates.category === "DANGEROUS") updates.mode = "DOCUMENTS";
+      setFormData((prev) => ({ ...prev, ...updates }));
+      if (updates.volumeM3 || updates.lengthM || updates.requirements) setShowMore(true);
+      setAiResult({
+        filled: Object.keys(f).length,
+        distanceKm: data.distanceKm ?? null,
+        distanceIsRoad: Boolean(data.distanceIsRoad),
+        suggestedPrice: f.priceOffered ? null : data.suggestedPrice ?? null,
+        pricePerKm: data.market?.pricePerKm ?? null,
+        samples: data.market?.samples ?? 0,
+      });
+    } catch {
+      setAiError("Немає зв'язку з сервером");
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   const set = (field: keyof typeof formData) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
       setFormData((f) => ({ ...f, [field]: e.target.value }));
@@ -111,6 +164,43 @@ export default function CreateCargoPage() {
           <h1 className="text-3xl font-bold text-white">Створити вантаж</h1>
           <Link href="/uk/dashboard" className="text-zinc-400 hover:text-white transition">← Назад</Link>
         </div>
+
+        {aiEnabled && (
+          <div className="mb-8 p-5 rounded-2xl border border-blue-500/40 bg-blue-600/10">
+            <p className="text-white font-bold mb-1">🤖 ШІ-диспетчер</p>
+            <p className="text-zinc-400 text-sm mb-3">
+              Напишіть як у месенджері — ШІ сам заповнить форму, порахує відстань і підкаже ціну. Потім перевірте поля нижче.
+            </p>
+            <textarea
+              value={aiText}
+              onChange={(e) => setAiText(e.target.value)}
+              rows={3}
+              maxLength={2000}
+              placeholder="Наприклад: Полтава — Харків, завтра, 5 т ТНП на палетах, 12 палет, тент, вул. Зіньківська 12, тел 0991234567"
+              className={`${inputCls} resize-y`}
+            />
+            <button
+              type="button"
+              onClick={runAi}
+              disabled={aiBusy || aiText.trim().length < 10}
+              className="mt-3 w-full sm:w-auto px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl transition"
+            >
+              {aiBusy ? "Розбираю..." : "✨ Заповнити форму"}
+            </button>
+            {aiError && <p className="text-red-400 text-sm mt-3">{aiError}</p>}
+            {aiResult && (
+              <div className="text-sm mt-3 space-y-1">
+                <p className="text-green-400">✓ Заповнено полів: {aiResult.filled}. Перевірте і допишіть те, чого бракує.</p>
+                {aiResult.distanceKm && (
+                  <p className="text-zinc-300">📏 Відстань: {aiResult.distanceIsRoad ? "" : "≈ "}{aiResult.distanceKm} км{aiResult.distanceIsRoad ? " по дорозі" : " по прямій"}</p>
+                )}
+                {aiResult.suggestedPrice && aiResult.pricePerKm && (
+                  <p className="text-zinc-300">💰 Ринкова ціна: ~{aiResult.suggestedPrice.toLocaleString("uk-UA")} грн ({aiResult.pricePerKm} грн/км, за {aiResult.samples} схожими рейсами)</p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-8">
           {/* Режим оформлення */}
