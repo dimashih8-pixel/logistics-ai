@@ -22,18 +22,18 @@ export default function Home() {
   return (
     <main className="relative min-h-screen bg-zinc-950 text-white">
       {/* Видео на фоне (только для верхней части) */}
-      <div className="absolute top-0 left-0 w-full h-[60vh] overflow-hidden z-0">
-        <BackgroundVideo src="/hero.mp4" poster="/hero-poster.jpg" className="w-full h-full object-cover opacity-40" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/50 to-zinc-950"></div>
+      <div className="absolute top-0 left-0 w-full h-[75vh] md:h-[70vh] overflow-hidden z-0">
+        <BackgroundVideo src="/hero.mp4" poster="/hero-poster.jpg" className="w-full h-full object-cover opacity-90 md:opacity-70" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/20 to-zinc-950"></div>
       </div>
 
       {/* Контент */}
       <div className="relative z-10 pt-24 md:pt-32 px-4 pb-16 md:pb-20">
         <div className="max-w-6xl mx-auto text-center mb-10 md:mb-16">
-          <h1 className="text-4xl sm:text-6xl md:text-8xl font-black mb-4 md:mb-6 tracking-tight drop-shadow-2xl">
+          <h1 className="text-4xl sm:text-6xl md:text-8xl font-black mb-4 md:mb-6 tracking-tight [text-shadow:0_4px_16px_rgba(0,0,0,0.8)]">
             LOGISTICS <span className="text-blue-500">AI</span>
           </h1>
-          <p className="text-base sm:text-xl md:text-2xl text-gray-200 mb-8 md:mb-10 max-w-2xl mx-auto drop-shadow-lg">
+          <p className="text-base sm:text-xl md:text-2xl text-gray-100 mb-8 md:mb-10 max-w-2xl mx-auto [text-shadow:0_2px_8px_rgba(0,0,0,0.9)]">
             Перша українська логістична біржа, яка працює на водія.
             Жодних гонок та чергувань — система сама надсилає замовлення.
           </p>
