@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "../../../../lib/api";
-import { appUrl, tg, telegramConfigured } from "../../../../lib/telegram";
+import { appUrl, ensureTelegramSchema, tg, telegramConfigured } from "../../../../lib/telegram";
 
 // Адміністратор відкриває цю адресу один раз після додавання змінних — бот почне отримувати повідомлення
 export async function GET() {
@@ -8,6 +8,13 @@ export async function GET() {
   if (error) return error;
   if (!telegramConfigured()) return NextResponse.json({ ok: false, error: "Не задано TELEGRAM_BOT_TOKEN" });
   if (!process.env.TELEGRAM_WEBHOOK_SECRET) return NextResponse.json({ ok: false, error: "Не задано TELEGRAM_WEBHOOK_SECRET" });
+
+  try {
+    await ensureTelegramSchema();
+  } catch (e) {
+    console.error("Telegram: таблицю не створено", e);
+    return NextResponse.json({ ok: false, error: "Не вдалося підготувати базу: " + String(e).slice(0, 300) });
+  }
 
   const url = `${appUrl()}/api/telegram/webhook`;
   const hook = await tg("setWebhook", {

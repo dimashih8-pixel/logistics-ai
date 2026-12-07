@@ -103,9 +103,6 @@ model User {
   lastAccuracyM Float?
   locationAt    DateTime?
   activeVehicleId String?   // машина, в якій зараз водій — їй передаються координати
-  telegramChatId  String?   @unique  // чат з ботом для сповіщень (прив'язується за одноразовим посиланням)
-  telegramName    String?            // @username або ім'я в Telegram — лише для показу в кабінеті
-  telegramLinkedAt DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -410,6 +407,16 @@ enum AuthTokenType {
   VERIFY_EMAIL
   RESET_PASSWORD
   TELEGRAM_LINK
+}
+
+// Прив'язка акаунта до чату з Telegram-ботом (окрема таблиця — таблицю User не змінюємо).
+// Таблиця створюється автоматично при першому використанні (src/lib/telegram.ts → ensureTelegramSchema).
+model TelegramLink {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  chatId    String   @unique
+  name      String?  // @username або ім'я в Telegram — лише для показу в кабінеті
+  createdAt DateTime @default(now())
 }
 
 // Одноразові посилання з листів. У базі лише SHA-256 хеш токена — сам токен є тільки в листі.

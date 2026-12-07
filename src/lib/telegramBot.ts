@@ -3,7 +3,7 @@ import { prisma } from "./db";
 import { consumeToken } from "./tokens";
 import { createOffer } from "./offers";
 import { findCargosForCarrier } from "./matching";
-import { appUrl, esc, sendMessage, tg } from "./telegram";
+import { appUrl, ensureTelegramSchema, esc, sendMessage, tg } from "./telegram";
 
 let cachedUsername: string | null = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, "") || null;
 export async function botUsername() {
@@ -21,13 +21,16 @@ const HELP = [
 ].join("\n");
 
 async function userByChat(chatId: string) {
+  const link = await prisma.telegramLink.findUnique({ where: { chatId } });
+  if (!link) return null;
   return prisma.user.findUnique({
-    where: { telegramChatId: chatId },
+    where: { id: link.userId },
     select: { id: true, name: true, role: true, isBlocked: true, emailVerified: true },
   });
 }
 
 export async function handleUpdate(update: any) {
+  await ensureTelegramSchema();
   if (update.callback_query) return handleCallback(update.callback_query);
 
   const msg = update.message;
@@ -55,13 +58,10 @@ export async function handleUpdate(update: any) {
       return;
     }
     const tgName = msg.from?.username ? `@${msg.from.username}` : [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(" ") || null;
-    // Цей чат міг бути прив'язаний до іншого акаунта — відв'язуємо
-    await prisma.user.updateMany({ where: { telegramChatId: chatId, NOT: { id: res.userId } }, data: { telegramChatId: null } });
-    const u = await prisma.user.update({
-      where: { id: res.userId },
-      data: { telegramChatId: chatId, telegramName: tgName, telegramLinkedAt: new Date() },
-      select: { name: true, role: true },
-    });
+    // Один чат — один акаунт, один акаунт — один чат: старі прив'язки прибираємо
+    await prisma.telegramLink.deleteMany({ where: { OR: [{ chatId }, { userId: res.userId }] } });
+    await prisma.telegramLink.create({ data: { userId: res.userId, chatId, name: tgName } });
+    const u = await prisma.user.findUnique({ where: { id: res.userId }, select: { name: true, role: true } });
     await sendMessage(
       chatId,
       u.role === "CARRIER"
@@ -79,7 +79,7 @@ export async function handleUpdate(update: any) {
   }
 
   if (text === "/stop") {
-    await prisma.user.update({ where: { id: u.id }, data: { telegramChatId: null, telegramName: null, telegramLinkedAt: null } });
+    await prisma.telegramLink.deleteMany({ where: { userId: u.id } });
     await sendMessage(chatId, "Бота відключено. Підключити знову можна в кабінеті на сайті.");
     return;
   }
