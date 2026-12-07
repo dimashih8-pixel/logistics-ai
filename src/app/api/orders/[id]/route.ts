@@ -19,6 +19,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         customer: { select: { name: true, phone: true } },
         carrier: { select: { name: true, phone: true } },
         events: { orderBy: { createdAt: "asc" } },
+        reviews: {
+          where: { removed: false },
+          select: { id: true, authorId: true, targetId: true, rating: true, text: true, disputed: true, createdAt: true },
+        },
       },
     });
     // Чуже замовлення — наче його немає

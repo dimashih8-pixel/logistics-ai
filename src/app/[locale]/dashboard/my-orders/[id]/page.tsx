@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { translateStatus, ORDER_STAGES, nextActions, isConfirmedStage } from "../../../../../lib/orderStatus";
+import { OrderReviews, ComplaintButton } from "../../../../../components/OrderReputation";
 
 const STAGE_SHORT: Record<string, string> = {
   PUBLISHED: "Опубліковано",
@@ -205,12 +206,12 @@ export default function OrderDetailsPage() {
             <h2 className="text-xl font-bold text-blue-400">Учасники</h2>
             <div>
               <p className="text-zinc-400 text-sm">Замовник</p>
-              <p className="text-white font-bold">{order.customer.name}</p>
+              <Link href={`/uk/users/${order.customerId}`} className="text-white font-bold hover:text-blue-400">{order.customer.name}</Link>
               <p className="text-blue-400">{order.contactsOpen ? (c.contactPhone || order.customer.phone || "Телефон не вказано") : "🔒 Після підтвердження"}</p>
             </div>
             <div>
               <p className="text-zinc-400 text-sm">Перевізник</p>
-              <p className="text-white font-bold">{order.carrier.name}</p>
+              <Link href={`/uk/users/${order.carrierId}`} className="text-white font-bold hover:text-blue-400">{order.carrier.name}</Link>
               <p className="text-blue-400">{order.contactsOpen ? (order.carrier.phone || "Телефон не вказано") : "🔒 Після підтвердження"}</p>
             </div>
             {order.vehicle && (
@@ -221,6 +222,9 @@ export default function OrderDetailsPage() {
             )}
           </div>
         </div>
+
+        {/* Відгуки — після завершення */}
+        {session?.user?.id && <OrderReviews order={order} myId={session.user.id} onChanged={loadOrder} />}
 
         {/* Де машина (GPS) */}
         {order.tracking && (
@@ -279,6 +283,8 @@ export default function OrderDetailsPage() {
             <p className="text-zinc-500 text-sm">Історія ведеться для замовлень, створених після оновлення.</p>
           )}
         </div>
+
+        {(isCustomer || isCarrier) && isConfirmedStage(order.status) && <ComplaintButton orderId={order.id} />}
       </div>
     </div>
   );

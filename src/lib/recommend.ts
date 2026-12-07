@@ -16,7 +16,15 @@ type OfferForRec = {
   distanceKm: number | null;
   etaHours: number | null;
   distanceIsRoad: boolean;
-  carrier: { rating: number; completedOrders: number; cancelledOrders: number; isVerified: boolean } | null;
+  carrier: {
+    rating: number;
+    ratingCount?: number;
+    completedOrders: number;
+    cancelledOrders: number;
+    lateOrders?: number;
+    confirmedComplaints?: number;
+    isVerified: boolean;
+  } | null;
 };
 
 export type Recommendation = { score: number; best: boolean; reasons: string[] };
@@ -58,26 +66,34 @@ export function recommendOffers(offers: OfferForRec[]): Map<string, Recommendati
       reasons.push("місцезнаходження машини невідоме");
     }
 
-    // Надійність
+    // Надійність: завершені, скасовані, запізнення, підтверджені скарги
     let relScore = 0.5;
     const done = c?.completedOrders ?? 0;
     const cancelled = c?.cancelledOrders ?? 0;
+    const late = c?.lateOrders ?? 0;
+    const complaints = c?.confirmedComplaints ?? 0;
     if (done + cancelled > 0) {
       const cancelRate = cancelled / (done + cancelled);
-      relScore = 0.7 * Math.min(done, 20) / 20 + 0.3 * (1 - cancelRate);
+      const lateRate = done ? Math.min(1, late / done) : 0;
+      relScore = Math.max(
+        0,
+        0.6 * Math.min(done, 20) / 20 + 0.25 * (1 - cancelRate) + 0.15 * (1 - lateRate) - 0.15 * Math.min(complaints, 3)
+      );
       reasons.push(
         `${done} ${plural(done, "завершене перевезення", "завершені перевезення", "завершених перевезень")}` +
           (cancelled ? `, ${cancelled} ${plural(cancelled, "скасоване", "скасовані", "скасованих")}` : ", без скасувань")
       );
+      if (late) reasons.push(`${late} ${plural(late, "запізнення", "запізнення", "запізнень")} на завантаження`);
     } else {
       reasons.push("новий перевізник — історії на платформі ще немає");
     }
+    if (complaints) reasons.push(`⚠️ ${complaints} ${plural(complaints, "підтверджена скарга", "підтверджені скарги", "підтверджених скарг")}`);
 
     // Рейтинг
     let ratingScore = 0.5;
     if (c && c.rating > 0) {
       ratingScore = c.rating / 5;
-      reasons.push(`рейтинг ${c.rating.toFixed(1)}`);
+      reasons.push(`рейтинг ${c.rating.toFixed(1)}${c.ratingCount ? ` (${c.ratingCount} ${plural(c.ratingCount, "відгук", "відгуки", "відгуків")})` : ""}`);
     }
 
     if (c?.isVerified) reasons.push("документи перевірено");

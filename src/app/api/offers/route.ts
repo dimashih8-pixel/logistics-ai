@@ -9,6 +9,7 @@ import { isConfirmedStage } from "../../../lib/orderStatus";
 import { distancesTo } from "../../../lib/geo";
 import { ensureCargoCoords } from "../../../lib/matching";
 import { recommendOffers } from "../../../lib/recommend";
+import { reliabilityFor } from "../../../lib/reputation";
 
 export async function GET(req: Request) {
   try {
@@ -33,34 +34,19 @@ export async function GET(req: Request) {
 
       // Дані для порівняння перевізників — лише реальні показники з бази
       const carrierIds = [...new Set(offers.map((o) => o.carrierId))];
-      const [carriers, completed, cancelled] = await Promise.all([
+      const [carriers, stats] = await Promise.all([
         prisma.user.findMany({
           where: { id: { in: carrierIds } },
-          select: { id: true, name: true, rating: true, isVerified: true, createdAt: true },
+          select: { id: true, name: true, rating: true, ratingCount: true, isVerified: true, createdAt: true },
         }),
-        prisma.order.groupBy({
-          by: ["carrierId"],
-          where: { carrierId: { in: carrierIds }, status: "COMPLETED" },
-          _count: { _all: true },
-        }),
-        prisma.order.groupBy({
-          by: ["carrierId"],
-          where: { carrierId: { in: carrierIds }, status: "CANCELLED" },
-          _count: { _all: true },
-        }),
+        reliabilityFor(carrierIds),
       ]);
       const byId = new Map(carriers.map((c) => [c.id, c]));
-      const completedBy = new Map(completed.map((c) => [c.carrierId, c._count._all]));
-      const cancelledBy = new Map(cancelled.map((c) => [c.carrierId, c._count._all]));
 
       const withCarrier = offers.map((o) => ({
         ...o,
         carrier: byId.get(o.carrierId)
-          ? {
-              ...byId.get(o.carrierId)!,
-              completedOrders: completedBy.get(o.carrierId) ?? 0,
-              cancelledOrders: cancelledBy.get(o.carrierId) ?? 0,
-            }
+          ? { ...byId.get(o.carrierId)!, ...stats.get(o.carrierId)! }
           : null,
       }));
 
