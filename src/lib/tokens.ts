@@ -1,7 +1,7 @@
 import { randomBytes, createHash } from "crypto";
 import { prisma } from "./db";
 
-export type TokenType = "VERIFY_EMAIL" | "RESET_PASSWORD";
+export type TokenType = "VERIFY_EMAIL" | "RESET_PASSWORD" | "TELEGRAM_LINK";
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 

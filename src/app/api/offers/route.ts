@@ -6,8 +6,7 @@ import {
 } from "../../../lib/api";
 import { offerCreateSchema } from "../../../lib/validation";
 import { isConfirmedStage } from "../../../lib/orderStatus";
-import { distancesTo } from "../../../lib/geo";
-import { ensureCargoCoords } from "../../../lib/matching";
+import { createOffer } from "../../../lib/offers";
 import { recommendOffers } from "../../../lib/recommend";
 import { reliabilityFor } from "../../../lib/reputation";
 
@@ -112,50 +111,16 @@ export async function POST(req: Request) {
     if (!parsed.success) return validationError(parsed.error);
     const { cargoId, vehicleId, price } = parsed.data;
 
-    const [cargo, vehicle] = await Promise.all([
-      prisma.cargo.findUnique({ where: { id: cargoId }, select: { status: true, customerId: true } }),
-      prisma.vehicle.findUnique({ where: { id: vehicleId } }),
-    ]);
-
-    if (!cargo) return notFound("Вантаж не знайдено");
-    if (cargo.status !== "PUBLISHED") return conflict("Вантаж вже не приймає пропозиції");
-    if (cargo.customerId === user.id) return forbidden("Не можна робити пропозицію на свій вантаж");
-    if (!vehicle || vehicle.carrierId !== user.id) return forbidden("Це не ваша машина");
-    if (!vehicle.isAvailable || vehicle.status !== "ACTIVE") return conflict("Машина зайнята або на ремонті");
-
-    // Повторная ставка того же перевозчика по тому же грузу — обновляем цену, а не плодим дубли
-    const existing = await prisma.offer.findFirst({
-      where: { cargoId, carrierId: user.id, status: "pending" },
-    });
-
-    // Відстань машини до місця завантаження і час прибуття — для порівняння пропозицій
-    let distance: { km: number; hours: number | null; isRoad: boolean } | null = null;
-    try {
-      const c = await ensureCargoCoords(cargoId);
-      if (c?.fromLat != null && vehicle.currentLat != null && vehicle.currentLng != null) {
-        [distance] = await distancesTo(
-          [{ lat: vehicle.currentLat, lng: vehicle.currentLng }],
-          { lat: c.fromLat, lng: c.fromLng! }
-        );
-      }
-    } catch (e) {
-      console.error("Відстань для пропозиції не пораховано:", e);
+    const result = await createOffer(user.id, { cargoId, vehicleId, price });
+    if (!result.ok) {
+      if (result.status === 404) return notFound(result.error);
+      if (result.status === 409) return conflict(result.error);
+      return forbidden(result.error);
     }
-    const distData = {
-      // Ставка простою фіксується в пропозиції — замовник бачить її до вибору
-      waitRatePerHour: vehicle.waitRatePerHour ?? null,
-      distanceKm: distance?.km ?? null,
-      etaHours: distance?.hours ?? null,
-      distanceIsRoad: distance?.isRoad ?? false,
-    };
-
-    const offer = existing
-      ? await prisma.offer.update({ where: { id: existing.id }, data: { price, vehicleId, ...distData } })
-      : await prisma.offer.create({ data: { cargoId, carrierId: user.id, vehicleId, price, ...distData } });
 
     return NextResponse.json(
-      { message: existing ? "Пропозицію оновлено" : "Пропозицію створено", offer },
-      { status: existing ? 200 : 201 }
+      { message: result.updated ? "Пропозицію оновлено" : "Пропозицію створено", offer: result.offer },
+      { status: result.updated ? 200 : 201 }
     );
   } catch (error) {
     return serverError("Помилка створення пропозиції:", error);

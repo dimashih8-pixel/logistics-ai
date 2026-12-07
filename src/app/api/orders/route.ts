@@ -4,6 +4,7 @@ import {
   getCurrentUser, unauthorized, forbidden, notFound, conflict, validationError, serverError,
 } from "../../../lib/api";
 import { orderCreateSchema } from "../../../lib/validation";
+import { appUrl, notifyUser } from "../../../lib/telegram";
 
 class OrderConflict extends Error {}
 
@@ -53,6 +54,13 @@ export async function POST(req: Request) {
           },
         });
       });
+
+      // Перевізнику — одразу в Telegram, щоб він не пропустив
+      await notifyUser(
+        offer.carrierId,
+        `🎉 <b>Вас обрали перевізником!</b>\nЦіна: <b>${offer.price.toLocaleString("uk-UA")} грн</b>\nПідтвердіть замовлення на сайті, поки його не віддали іншому.`,
+        [[{ text: "Підтвердити замовлення", url: `${appUrl()}/uk/dashboard/my-orders` }]]
+      ).catch((e) => console.error("Telegram перевізнику:", e));
 
       return NextResponse.json(
         { message: "Перевізника обрано. Очікуємо його підтвердження.", order },

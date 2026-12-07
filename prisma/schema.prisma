@@ -103,6 +103,9 @@ model User {
   lastAccuracyM Float?
   locationAt    DateTime?
   activeVehicleId String?   // машина, в якій зараз водій — їй передаються координати
+  telegramChatId  String?   @unique  // чат з ботом для сповіщень (прив'язується за одноразовим посиланням)
+  telegramName    String?            // @username або ім'я в Telegram — лише для показу в кабінеті
+  telegramLinkedAt DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -406,6 +409,7 @@ model AdminAction {
 enum AuthTokenType {
   VERIFY_EMAIL
   RESET_PASSWORD
+  TELEGRAM_LINK
 }
 
 // Одноразові посилання з листів. У базі лише SHA-256 хеш токена — сам токен є тільки в листі.
