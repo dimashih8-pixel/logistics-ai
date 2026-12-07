@@ -61,6 +61,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
         }
 
+        // Адміністратори задаються змінною ADMIN_EMAILS у Vercel (через кому).
+        // При вході з такого email акаунт стає адміністратором — без запуску скриптів.
+        const adminEmails = (process.env.ADMIN_EMAILS || "")
+          .split(",")
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean);
+        if (user.role !== "ADMIN" && user.email && adminEmails.includes(user.email.toLowerCase())) {
+          await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
+          user.role = "ADMIN";
+        }
+
         return {
           id: user.id,
           email: user.email,
