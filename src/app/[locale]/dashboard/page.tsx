@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { GpsCard } from "../../../components/GpsCard";
+import BackgroundVideo from "../../../components/BackgroundVideo";
 
 export default function DashboardPage() {
   const { data: session, status } = useSession();
@@ -112,7 +113,7 @@ export default function DashboardPage() {
                 href="/uk/dashboard/add-vehicle" 
                 className="relative h-72 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-all duration-500 block group shadow-2xl hover:-translate-y-1 bg-zinc-900"
               >
-                <video src="/truck-video.mp4" autoPlay muted loop playsInline className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-70 transition-all duration-700 z-0 group-hover:scale-105" />
+                <BackgroundVideo src="/truck-video.mp4" poster="/truck-poster.jpg" className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-70 transition-all duration-700 z-0 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-transparent z-10"></div>
                 <div className="relative z-20 p-8 h-full flex flex-col justify-end">
                   <h2 className="text-3xl font-bold text-white mb-2 transition-colors group-hover:text-zinc-200">Додати машину</h2>
@@ -124,7 +125,7 @@ export default function DashboardPage() {
                 href="/uk/dashboard/search-cargo"
                 className="relative h-72 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-all duration-500 block group shadow-2xl hover:-translate-y-1 bg-zinc-900"
               >
-                <video src="/cargo-video.mp4" autoPlay muted loop playsInline className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-70 transition-all duration-700 z-0 group-hover:scale-105" />
+                <BackgroundVideo src="/cargo-video.mp4" poster="/cargo-poster.jpg" className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-70 transition-all duration-700 z-0 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-transparent z-10"></div>
                 <div className="relative z-20 p-8 h-full flex flex-col justify-end">
                   <h2 className="text-3xl font-bold text-white mb-2 transition-colors group-hover:text-zinc-200">Знайти вантаж</h2>
