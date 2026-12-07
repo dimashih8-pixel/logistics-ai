@@ -37,7 +37,16 @@ export default function NotificationsPage() {
         {loading ? (
           <p className="text-zinc-400">Завантаження...</p>
         ) : notifications.length === 0 ? (
-          <p className="text-zinc-400">Нових сповіщень немає.</p>
+          <div className="text-zinc-400 space-y-2">
+            <p>Нових сповіщень немає.</p>
+            {session?.user?.role === "CARRIER" && (
+              <p className="text-sm text-zinc-500">
+                AI-диспетчер надсилає вантажі, які підходять вашим вільним машинам: той самий тип кузова, вантажопідйомності
+                вистачає, і машина в радіусі пошуку вантажу. Для цього ви маєте бути «онлайн», а в машин — вказане місто або увімкнена геолокація.
+                Перевірте «Мій автопарк».
+              </p>
+            )}
+          </div>
         ) : (
           <div className="space-y-4">
             {notifications.map((notif) => {

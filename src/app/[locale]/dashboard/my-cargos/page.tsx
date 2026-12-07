@@ -58,18 +58,21 @@ export default function MyCargosPage() {
                   </div>
                 </Link>
 
-                {/* Кнопка удаления (вне ссылки) */}
-                <button 
-                  onClick={async () => {
-                    if (confirm("Ви впевнені, що хочете видалити цей вантаж?")) {
-                      const res = await fetch(`/api/cargos/${cargo.id}`, { method: "DELETE" });
-                      if (res.ok) window.location.reload();
-                    }
-                  }}
-                  className="mt-3 text-red-400 text-xs font-bold hover:text-red-300 transition-colors self-start"
-                >
-                  🗑 Видалити
-                </button>
+                {/* Кнопка удаления (вне ссылки) — лише поки немає замовлення */}
+                {cargo.status === "PUBLISHED" && (
+<button 
+                    onClick={async () => {
+                      if (confirm("Ви впевнені, що хочете видалити цей вантаж?")) {
+                        const res = await fetch(`/api/cargos/${cargo.id}`, { method: "DELETE" });
+                        if (res.ok) window.location.reload();
+                      else alert((await res.json().catch(() => ({}))).error || "Помилка видалення");
+                      }
+                    }}
+                    className="mt-3 text-red-400 text-xs font-bold hover:text-red-300 transition-colors self-start"
+                  >
+                    🗑 Видалити
+                  </button>
+                )}
               </div>
             ))}
           </div>
