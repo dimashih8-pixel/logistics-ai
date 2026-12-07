@@ -45,7 +45,7 @@ export default function MyOrdersPage() {
                     <p className="text-zinc-400 text-sm mt-1">{order.cargo.title}</p>
                   </div>
                   <span className="px-3 py-1 bg-blue-600/20 text-blue-400 rounded-full text-sm font-bold">
-                    {order.finalPrice + (order.waitCharge || 0)} грн
+                    {order.finalPrice} грн
                   </span>
                 </div>
                 <div className="mt-auto pt-4 border-t border-zinc-800 text-sm text-zinc-300 space-y-2">

@@ -77,11 +77,6 @@ export const vehicleCreateSchema = z.object({
   plateNumber: optionalText(20),
   currentCity: optionalText(100),
   notes: optionalText(2000),
-  // Ставка простою, грн/год (перша година безкоштовна). Порожньо — простій не оплачується
-  waitRatePerHour: z.preprocess(
-    (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
-    z.number().int("ціле число").min(0).max(100_000).optional()
-  ),
   // z.coerce.boolean() превратил бы строку "false" в true — поэтому явно
   hasGps: z.preprocess((v) => v === true || v === "true" || v === "on", z.boolean()),
 });
@@ -147,9 +142,4 @@ export const complaintSchema = z.object({
 
 export const disputeSchema = z.object({
   text: z.string().trim().min(10, "поясніть, чому відгук несправедливий (мінімум 10 символів)").max(2000),
-});
-
-export const vehicleWaitRateSchema = z.object({
-  vehicleId: z.string().min(1),
-  waitRatePerHour: z.number().int("ціле число").min(0).max(100_000).nullable(),
 });

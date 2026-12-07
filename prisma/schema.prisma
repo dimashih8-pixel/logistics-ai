@@ -126,7 +126,6 @@ model Vehicle {
   isAvailable   Boolean   @default(true)
   notes         String?
   hasGps        Boolean   @default(false)
-  waitRatePerHour Int?      // ставка простою, грн/год (перша година безкоштовна)
   
   createdAt     DateTime  @default(now())
   updatedAt     DateTime? @updatedAt
@@ -197,7 +196,6 @@ model Offer {
   distanceKm    Float?          // від машини до місця завантаження
   etaHours      Float?
   distanceIsRoad Boolean      @default(false)
-  waitRatePerHour Int?          // ставка простою машини на момент пропозиції
   score         Float?
   status        String    @default("pending")
   isDemo        Boolean   @default(false)
@@ -222,16 +220,6 @@ model Order {
   isDemo        Boolean     @default(false)
   offerId       String?
   vehicleId     String?
-
-  // Простій на завантаженні / розвантаженні (перша година безкоштовна, далі — кожна розпочата година)
-  waitRatePerHour     Int?        // погоджена ставка, грн/год (з пропозиції)
-  loadingArrivedAt    DateTime?
-  loadingDoneAt       DateTime?
-  loadingArrivalKm    Float?      // наскільки далеко від адреси водій відмітив прибуття (за GPS)
-  unloadingArrivedAt  DateTime?
-  unloadingDoneAt     DateTime?
-  unloadingArrivalKm  Float?
-  waitCharge          Int        @default(0)  // нараховано за завершений простій, грн
   
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt

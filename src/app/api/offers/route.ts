@@ -140,8 +140,6 @@ export async function POST(req: Request) {
       console.error("Відстань для пропозиції не пораховано:", e);
     }
     const distData = {
-      // Ставка простою фіксується в пропозиції — замовник бачить її до вибору
-      waitRatePerHour: vehicle.waitRatePerHour ?? null,
       distanceKm: distance?.km ?? null,
       etaHours: distance?.hours ?? null,
       distanceIsRoad: distance?.isRoad ?? false,
