@@ -1,5 +1,6 @@
 import { prisma } from "./db";
 import { distancesTo, geocode, geocodePlace, straightKm, type Point } from "./geo";
+import { telegramNewCargos } from "./telegram";
 
 /**
  * AI-диспетчер: шукає машини для вантажу і надсилає перевізникам сповіщення.
@@ -162,7 +163,10 @@ export async function dispatchCargo(cargoId: string, { widen = false } = {}) {
     };
   });
 
-  if (data.length) await prisma.cargoNotification.createMany({ data });
+  if (data.length) {
+    await prisma.cargoNotification.createMany({ data });
+    await telegramNewCargos(data);
+  }
   await prisma.cargo.update({ where: { id: cargoId }, data: { dispatchRadiusKm: radiusKm, dispatchedAt: new Date() } });
 
   return { notified: data.length, radiusKm };
@@ -298,6 +302,7 @@ export async function findCargosForCarrier(carrierId: string) {
         expiresAt: new Date(Date.now() + NOTIFICATION_TTL_MS),
       })),
     });
+    await telegramNewCargos(picked.map((m) => ({ cargoId: m.cargoId, carrierId, vehicleId: m.vehicleId, distanceKm: m.km })));
   }
   return picked.length;
 }

@@ -1,0 +1,149 @@
+// Telegram-бот: сповіщення перевізникам і замовникам.
+// Налаштування (Vercel → Environment Variables):
+//   TELEGRAM_BOT_TOKEN      — токен від @BotFather
+//   TELEGRAM_WEBHOOK_SECRET — будь-який довгий випадковий рядок (захист адреси вебхука)
+//   APP_URL                 — адреса сайту, напр. https://logistics-ai-w5md.vercel.app
+// Після додавання змінних адміністратор один раз відкриває /api/telegram/setup.
+
+import { prisma } from "./db";
+import { bodyTypeLabel } from "./labels";
+
+export const telegramConfigured = () => Boolean(process.env.TELEGRAM_BOT_TOKEN);
+
+/**
+ * Створює таблицю TelegramLink і тип токена TELEGRAM_LINK, якщо їх ще немає в базі.
+ * Лише додавання (IF NOT EXISTS) — наявні дані не чіпаються. Виконується один раз на запуск сервера.
+ */
+let schemaReady: Promise<void> | null = null;
+export function ensureTelegramSchema() {
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "TelegramLink" (
+        "id" TEXT NOT NULL,
+        "userId" TEXT NOT NULL,
+        "chatId" TEXT NOT NULL,
+        "name" TEXT,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT "TelegramLink_pkey" PRIMARY KEY ("id")
+      )`);
+      await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "TelegramLink_userId_key" ON "TelegramLink"("userId")`);
+      await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "TelegramLink_chatId_key" ON "TelegramLink"("chatId")`);
+      await prisma.$executeRawUnsafe(`ALTER TYPE "AuthTokenType" ADD VALUE IF NOT EXISTS 'TELEGRAM_LINK'`);
+    })().catch((e) => {
+      schemaReady = null; // наступного разу спробуємо знову
+      throw e;
+    });
+  }
+  return schemaReady;
+}
+export const appUrl = () => (process.env.APP_URL || "https://logistics-ai-w5md.vercel.app").replace(/\/$/, "");
+
+type Button = { text: string; url?: string; callback_data?: string };
+
+export async function tg(method: string, payload: Record<string, unknown>) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => null);
+    if (!data?.ok) console.error(`Telegram ${method}:`, res.status, JSON.stringify(data)?.slice(0, 300));
+    return data;
+  } catch (e) {
+    console.error(`Telegram ${method} недоступний:`, e);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const esc = (s: string | null | undefined) =>
+  String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export async function sendMessage(chatId: string, html: string, buttons?: Button[][]) {
+  const res = await tg("sendMessage", {
+    chat_id: chatId,
+    text: html,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}),
+  });
+  // Користувач заблокував бота — відв'язуємо, щоб не писати в порожнечу
+  if (res && !res.ok && res.error_code === 403) {
+    await prisma.telegramLink.deleteMany({ where: { chatId } }).catch(() => {});
+  }
+  return res;
+}
+
+/** Повідомлення одному користувачу сайту, якщо він підключив Telegram */
+export async function notifyUser(userId: string, html: string, buttons?: Button[][]) {
+  if (!telegramConfigured()) return;
+  await ensureTelegramSchema();
+  const link = await prisma.telegramLink.findUnique({ where: { userId } });
+  if (!link) return;
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { isBlocked: true } });
+  if (!u || u.isBlocked) return;
+  await sendMessage(link.chatId, html, buttons);
+}
+
+const money = (n: number | null | undefined) => (n ? `${n.toLocaleString("uk-UA")} грн` : "ціна договірна");
+const dateUa = (d: Date) => d.toLocaleDateString("uk-UA", { day: "2-digit", month: "2-digit", timeZone: "Europe/Kyiv" });
+
+/**
+ * Нові підібрані вантажі -> перевізникам у Telegram, з кнопкою "Взяти".
+ * Викликається після створення CargoNotification диспетчером. Помилки не ламають диспетчер.
+ */
+export async function telegramNewCargos(
+  items: { cargoId: string; carrierId: string; vehicleId: string | null; distanceKm: number | null }[]
+) {
+  if (!telegramConfigured() || items.length === 0) return;
+  try {
+    await ensureTelegramSchema();
+    const carrierIds = [...new Set(items.map((i) => i.carrierId))];
+    const [links, blocked, cargos] = await Promise.all([
+      prisma.telegramLink.findMany({ where: { userId: { in: carrierIds } } }),
+      prisma.user.findMany({ where: { id: { in: carrierIds }, isBlocked: true }, select: { id: true } }),
+      prisma.cargo.findMany({
+        where: { id: { in: [...new Set(items.map((i) => i.cargoId))] } },
+        select: {
+          id: true, fromCity: true, toCity: true, title: true, weightKg: true, bodyType: true,
+          priceOffered: true, distanceKm: true, loadingDate: true, pallets: true,
+        },
+      }),
+    ]);
+    const isBlocked = new Set(blocked.map((b) => b.id));
+    const chatOf = new Map(links.filter((l) => !isBlocked.has(l.userId)).map((l) => [l.userId, l.chatId]));
+    const cargoOf = new Map(cargos.map((c) => [c.id, c]));
+
+    await Promise.allSettled(
+      items.map(async (it) => {
+        const chat = chatOf.get(it.carrierId);
+        const c = cargoOf.get(it.cargoId);
+        if (!chat || !c) return;
+        const lines = [
+          `🚚 <b>Новий вантаж для вас</b>`,
+          `<b>${esc(c.fromCity)} → ${esc(c.toCity)}</b>${c.distanceKm ? ` · ${c.distanceKm} км` : ""}`,
+          `📦 ${esc(c.title)}`,
+          `⚖️ ${(c.weightKg / 1000).toLocaleString("uk-UA")} т · ${esc(bodyTypeLabel(c.bodyType))}${c.pallets ? ` · ${c.pallets} пал.` : ""}`,
+          `📅 Завантаження ${dateUa(c.loadingDate)}`,
+          `💰 <b>${money(c.priceOffered)}</b>`,
+          it.distanceKm != null ? `📍 До завантаження ≈ ${Math.round(it.distanceKm)} км` : "",
+        ].filter(Boolean);
+        const buttons: Button[][] = [];
+        if (c.priceOffered && it.vehicleId) {
+          buttons.push([{ text: `✅ Взяти за ${money(c.priceOffered)}`, callback_data: `t:${c.id}:${it.vehicleId}` }]);
+        }
+        buttons.push([{ text: "🔗 Відкрити / своя ціна", url: `${appUrl()}/uk/dashboard/search-cargo` }]);
+        await sendMessage(chat, lines.join("\n"), buttons);
+      })
+    );
+  } catch (e) {
+    console.error("Telegram: розсилка вантажів не вдалася", e);
+  }
+}
