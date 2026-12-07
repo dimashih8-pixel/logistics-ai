@@ -70,45 +70,77 @@ function prompt(text: string, today: string) {
 """${text}"""`;
 }
 
-export async function parseCargoText(text: string): Promise<ParsedCargo> {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY не задано");
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" });
+export class AiError extends Error {
+  constructor(public userMessage: string, detail: string) {
+    super(detail);
+  }
+}
 
-  let lastError = "";
+// Ключі нового формату (AQ.…) деякі сервери Google приймають лише одним зі способів,
+// тому пробуємо по черзі: заголовок, параметр в адресі, Bearer
+const AUTH_WAYS = ["header", "query", "bearer"] as const;
+
+async function callGemini(model: string, key: string, body: string, way: (typeof AUTH_WAYS)[number]) {
+  const base = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (way === "header") headers["x-goog-api-key"] = key;
+  if (way === "bearer") headers["Authorization"] = `Bearer ${key}`;
+  const url = way === "query" ? `${base}?key=${encodeURIComponent(key)}` : base;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    return await fetch(url, { method: "POST", headers, body, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function parseCargoText(text: string): Promise<ParsedCargo> {
+  const key = (process.env.GEMINI_API_KEY || "").trim();
+  if (!key) throw new AiError("ШІ-диспетчер ще не підключено", "GEMINI_API_KEY не задано");
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" });
+  const body = JSON.stringify({
+    contents: [{ role: "user", parts: [{ text: prompt(text, today) }] }],
+    generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA },
+  });
+
+  let lastStatus = 0;
+  let lastText = "";
   for (const model of MODELS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          signal: controller.signal,
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt(text, today) }] }],
-            generationConfig: {
-              temperature: 0,
-              responseMimeType: "application/json",
-              responseSchema: SCHEMA,
-            },
-          }),
-        }
-      );
-      if (res.status === 404) {
-        lastError = `модель ${model} недоступна`;
-        continue;
+    for (const way of AUTH_WAYS) {
+      let res: Response;
+      try {
+        res = await callGemini(model, key, body, way);
+      } catch (e) {
+        throw new AiError("ШІ не відповів вчасно, спробуйте ще раз", String(e));
       }
-      if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
-      const data = await res.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "{}";
-      return clean(JSON.parse(raw));
-    } finally {
-      clearTimeout(timer);
+      if (res.ok) {
+        const data = await res.json();
+        const raw = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "{}";
+        console.log(`ШІ-диспетчер: модель ${model}, ключ через ${way}`);
+        try {
+          return clean(JSON.parse(raw));
+        } catch {
+          throw new AiError("ШІ відповів незрозуміло, спробуйте ще раз", raw.slice(0, 300));
+        }
+      }
+      lastStatus = res.status;
+      lastText = (await res.text().catch(() => "")).slice(0, 500);
+      console.error(`Gemini ${model} (${way}): ${res.status} ${lastText}`);
+      // Ключ не прийняли цим способом — пробуємо інший спосіб передачі
+      if (res.status === 401 || res.status === 403) continue;
+      // Модель недоступна або в неї вичерпано ліміт — пробуємо наступну модель
+      break;
     }
   }
-  throw new Error(lastError || "Gemini недоступний");
+
+  if (lastStatus === 401 || lastStatus === 403) {
+    throw new AiError(`Google не приймає ключ Gemini (${lastStatus}). Перевірте GEMINI_API_KEY`, lastText);
+  }
+  if (lastStatus === 429) {
+    throw new AiError("Ліміт безкоштовних запитів Gemini вичерпано (429). Спробуйте пізніше", lastText);
+  }
+  throw new AiError(`Помилка ШІ (${lastStatus || "немає зв'язку"})`, lastText);
 }
 
 // Відкидаємо все, що не схоже на правду, — краще порожнє поле, ніж вигадане
