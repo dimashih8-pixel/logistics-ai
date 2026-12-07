@@ -4,9 +4,14 @@ import { distancesTo } from "./geo";
 import { ensureCargoCoords } from "./matching";
 import { appUrl, esc, notifyUser } from "./telegram";
 
-export type OfferResult =
-  | { ok: true; offer: Offer; updated: boolean }
-  | { ok: false; status: 403 | 404 | 409; error: string };
+// Плоский тип: у проєкті strict вимкнено, тож розрізнення варіантів за ok не працює
+export type OfferResult = {
+  ok: boolean;
+  offer?: Offer;
+  updated?: boolean;
+  status?: 403 | 404 | 409;
+  error?: string;
+};
 
 /**
  * Пропозиція перевізника на вантаж — спільна логіка для сайту і Telegram-кнопки "Взяти".
