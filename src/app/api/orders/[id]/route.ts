@@ -42,8 +42,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         },
       },
     });
-    // Чуже замовлення — наче його немає
-    if (!order || (order.customerId !== user.id && order.carrierId !== user.id)) return notFound();
+    // Чуже замовлення — наче його немає (адміністратор бачить для розгляду скарг, лише читання)
+    if (!order || (order.customerId !== user.id && order.carrierId !== user.id && user.role !== "ADMIN")) return notFound();
 
     const vehicle = order.vehicleId
       ? await prisma.vehicle.findUnique({

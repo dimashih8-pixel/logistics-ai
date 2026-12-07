@@ -81,7 +81,12 @@ model User {
   role          Role      @default(CUSTOMER)
   name          String?
   phone         String?
-  isVerified    Boolean   @default(false)
+  isVerified    Boolean   @default(false)   // документи перевірено адміністратором вручну
+  verifiedAt    DateTime?
+  verifiedNote  String?                     // що саме перевірено (для історії)
+  isBlocked     Boolean   @default(false)
+  blockedReason String?
+  blockedAt     DateTime?
   rating        Float     @default(0)   // середня оцінка з відгуків (0 = відгуків немає)
   ratingCount   Int       @default(0)
   isOnline      Boolean   @default(false)
@@ -378,4 +383,17 @@ model Complaint {
   resolvedAt    DateTime?
 
   @@index([targetUserId, status])
+}
+
+// Журнал дій адміністратора (хто, що і коли змінив)
+model AdminAction {
+  id          String   @id @default(cuid())
+  adminId     String
+  action      String          // напр. "block_user", "verify_user", "resolve_complaint"
+  targetType  String          // "user" | "complaint" | "cargo"
+  targetId    String
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([targetType, targetId])
 }

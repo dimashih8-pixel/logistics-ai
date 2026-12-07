@@ -22,7 +22,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (!user) return unauthorized();
 
     const { id } = await params;
-    const order = await loadOrderForUser(id, user.id);
+    // Адміністратор може читати чат для розгляду скарг
+    const order =
+      user.role === "ADMIN"
+        ? await prisma.order.findUnique({ where: { id }, select: { customerId: true, carrierId: true, status: true } })
+        : await loadOrderForUser(id, user.id);
     if (!order) return notFound();
     if (!isConfirmedStage(order.status)) return NextResponse.json([]);
 

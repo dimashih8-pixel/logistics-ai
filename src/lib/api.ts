@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { auth } from "./auth";
+import { prisma } from "./db";
 
 export type SessionUser = {
   id: string;
@@ -9,12 +10,29 @@ export type SessionUser = {
   email?: string | null;
 };
 
-/** Текущий пользователь из сессии. Только отсюда берём id — никогда из тела запроса. */
+/**
+ * Текущий пользователь из сессии. Только отсюда берём id — никогда из тела запроса.
+ * Роль і блокування читаємо з бази: так блокування діє одразу, а призначення адміністратором
+ * — без повторного входу.
+ */
 export async function getCurrentUser(): Promise<SessionUser | null> {
   const session = await auth();
-  const user = session?.user as any;
-  if (!user?.id) return null;
+  const sessionUser = session?.user as any;
+  if (!sessionUser?.id) return null;
+  const user = await prisma.user.findUnique({
+    where: { id: sessionUser.id },
+    select: { id: true, role: true, name: true, email: true, isBlocked: true },
+  });
+  if (!user || user.isBlocked) return null;
   return { id: user.id, role: user.role, name: user.name, email: user.email };
+}
+
+/** Лише для адміністратора: { user } або { error } з готовою відповіддю */
+export async function requireAdmin() {
+  const user = await getCurrentUser();
+  if (!user) return { user: null, error: unauthorized() };
+  if (user.role !== "ADMIN") return { user: null, error: forbidden("Лише для адміністратора") };
+  return { user, error: null };
 }
 
 export const unauthorized = () =>
