@@ -23,7 +23,7 @@ export default function MyOrdersPage() {
   return (
     <div className="min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
       <div className="max-w-6xl mx-auto">
-        <h1 className="text-4xl font-bold text-white mb-8">Мої замовлення</h1>
+        <h1 className="text-2xl md:text-4xl font-bold text-white mb-8">Мої замовлення</h1>
 
         {loading ? (
           <p className="text-zinc-400">Завантаження...</p>

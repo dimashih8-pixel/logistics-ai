@@ -52,7 +52,7 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
       <div className="max-w-6xl mx-auto">
-        <h1 className="text-4xl font-bold text-white mb-6">Адмінпанель</h1>
+        <h1 className="text-2xl md:text-4xl font-bold text-white mb-6">Адмінпанель</h1>
         <div className="flex flex-wrap gap-2 mb-6">
           {TABS.map(([key, label]) => (
             <button

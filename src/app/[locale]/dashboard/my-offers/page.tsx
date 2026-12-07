@@ -23,7 +23,7 @@ export default function MyOffersPage() {
     <div className="min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
       <div className="max-w-6xl mx-auto">
         <div className="flex justify-between items-center mb-8">
-          <h1 className="text-4xl font-bold text-white">Мої пропозиції</h1>
+          <h1 className="text-2xl md:text-4xl font-bold text-white">Мої пропозиції</h1>
           <Link href="/uk/dashboard" className="text-zinc-400 hover:text-white transition">
             ← Назад до кабінету
           </Link>
