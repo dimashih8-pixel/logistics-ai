@@ -220,3 +220,46 @@ export function formatDistance(km: number | null | undefined, isRoad: boolean) {
   if (km == null) return "невідомо";
   return isRoad ? `${km} км` : `≈ ${km} км по прямій`;
 }
+
+/**
+ * Українська назва населеного пункту в точці — лише місто/смт/село, без областей і районів.
+ * Для приведення "харьков" -> "Харків". null, якщо сервіс не знає точно.
+ */
+export async function cityNameUk(p: Point): Promise<string | null> {
+  const key = `city:${p.lat.toFixed(3)},${p.lng.toFixed(3)}`;
+  const cached = await prisma.geoCache.findUnique({ where: { query: key } });
+  if (cached) return cached.label;
+
+  let name: string | null = null;
+  try {
+    const apiKey = process.env.ORS_API_KEY;
+    if (apiKey) {
+      const url =
+        `https://api.openrouteservice.org/geocode/reverse?size=1&lang=uk&layers=locality` +
+        `&point.lat=${p.lat}&point.lon=${p.lng}&api_key=${encodeURIComponent(apiKey)}`;
+      const res = await fetchWithTimeout(url, { headers: { Accept: "application/json" } });
+      if (res.ok) name = (await res.json())?.features?.[0]?.properties?.locality || null;
+    }
+    if (!name) {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=uk&lat=${p.lat}&lon=${p.lng}`;
+      const res = await fetchWithTimeout(url, { headers: { "User-Agent": "LogisticsAI/1.0 (logistics-ai on Vercel)" } });
+      if (res.ok) {
+        const a = (await res.json())?.address;
+        name = a?.city || a?.town || a?.village || a?.hamlet || null;
+      }
+    }
+  } catch (e) {
+    console.error("Назва міста не визначена:", e);
+    return null; // не кешуємо збій
+  }
+  // Лише кирилиця/дефіс/пробіл/апостроф — щоб не підставити латиницю чи сміття
+  if (name && !/^[А-ЯҐЄІЇа-яґєії' ’\-]{2,60}$/.test(name)) name = null;
+  if (name) await prisma.geoCache.create({ data: { query: key, lat: p.lat, lng: p.lng, label: name } }).catch(() => {});
+  return name;
+}
+
+/** Мінімальне прибирання: зайві пробіли і велика літера ("полтава" -> "Полтава") */
+export const tidyCity = (s: string) => {
+  const t = s.trim().replace(/\s+/g, " ");
+  return t ? t[0].toLocaleUpperCase("uk") + t.slice(1) : t;
+};
