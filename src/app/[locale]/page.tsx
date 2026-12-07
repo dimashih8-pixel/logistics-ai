@@ -21,10 +21,10 @@ export default function Home() {
 
   return (
     <main className="relative min-h-screen bg-zinc-950 text-white">
-      {/* Видео на фоне (только для верхней части) */}
-      <div className="absolute top-0 left-0 w-full h-[75vh] md:h-[70vh] overflow-hidden z-0">
+      {/* Видео на фоне всей страницы: закреплено, поэтому снизу не остаётся пустой чёрной полосы */}
+      <div className="fixed top-0 left-0 w-full h-screen h-[100lvh] overflow-hidden z-0">
         <BackgroundVideo src="/hero.mp4" poster="/hero-poster.jpg" mobileSrc="/truck-video.mp4" mobilePoster="/truck-poster.jpg" className="w-full h-full object-cover opacity-90 md:opacity-70" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/20 to-zinc-950"></div>
+        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/30 to-black/60"></div>
       </div>
 
       {/* Контент */}
