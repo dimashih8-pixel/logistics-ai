@@ -5,23 +5,6 @@ import {
 } from "../../../../lib/api";
 import { orderStatusSchema } from "../../../../lib/validation";
 import { TRANSITIONS, isConfirmedStage } from "../../../../lib/orderStatus";
-import { finishedWaitCharge } from "../../../../lib/downtime";
-import { straightKm } from "../../../../lib/geo";
-
-/**
- * Наскільки далеко від адреси водій відмітив прибуття — за його свіжою GPS-точкою (не старше 15 хв).
- * null — GPS вимкнено або координат адреси немає. Показується замовнику як підтвердження.
- */
-async function arrivalDistanceKm(carrierId: string, place: { lat: number | null; lng: number | null }) {
-  if (place.lat == null || place.lng == null) return null;
-  const c = await prisma.user.findUnique({
-    where: { id: carrierId },
-    select: { gpsEnabled: true, lastLat: true, lastLng: true, locationAt: true },
-  });
-  if (!c?.gpsEnabled || c.lastLat == null || c.lastLng == null || !c.locationAt) return null;
-  if (Date.now() - c.locationAt.getTime() > 15 * 60_000) return null;
-  return Math.round(straightKm({ lat: c.lastLat, lng: c.lastLng }, { lat: place.lat, lng: place.lng }) * 10) / 10;
-}
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -114,32 +97,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     if (rule.by !== "any" && rule.by !== side) return forbidden("Цю дію виконує інша сторона замовлення");
     if (!rule.from.includes(order.status)) return conflict("Неможливо змінити статус з поточного");
 
-    // Таймер простою: фіксуємо час прибуття і завершення завантаження/розвантаження
-    const now = new Date();
-    const timing: Record<string, Date | number | null> = {};
-    if (status === "ARRIVED_LOADING" || status === "ARRIVED_UNLOADING") {
-      const cargo = await prisma.cargo.findUnique({
-        where: { id: order.cargoId },
-        select: { fromLat: true, fromLng: true, toLat: true, toLng: true },
-      });
-      if (status === "ARRIVED_LOADING") {
-        timing.loadingArrivedAt = now;
-        timing.loadingArrivalKm = await arrivalDistanceKm(order.carrierId, { lat: cargo?.fromLat ?? null, lng: cargo?.fromLng ?? null });
-      } else {
-        timing.unloadingArrivedAt = now;
-        timing.unloadingArrivalKm = await arrivalDistanceKm(order.carrierId, { lat: cargo?.toLat ?? null, lng: cargo?.toLng ?? null });
-      }
-    }
-    if (status === "LOADED" && order.loadingArrivedAt && !order.loadingDoneAt) timing.loadingDoneAt = now;
-    // Замовник підтвердив отримання — розвантаження точно закінчено, якщо водій не відмітив раніше
-    if (status === "DELIVERED" && order.unloadingArrivedAt && !order.unloadingDoneAt) timing.unloadingDoneAt = now;
-    const waitCharge = finishedWaitCharge({ ...order, ...(timing as any) });
-
     const updated = await prisma.$transaction(async (tx) => {
       // Умова по старому статусу — щоб два однакові кліки не провели перехід двічі
       const res = await tx.order.updateMany({
         where: { id, status: order.status },
-        data: { status, completedAt: status === "COMPLETED" ? now : undefined, ...timing, waitCharge },
+        data: { status, completedAt: status === "COMPLETED" ? new Date() : undefined },
       });
       if (res.count === 0) return null;
 

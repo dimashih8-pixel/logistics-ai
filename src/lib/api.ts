@@ -43,7 +43,7 @@ const FIELD_LABELS: Record<string, string> = {
   pricePerKm: "Ціна за км", priceOffered: "Ціна", loadingDate: "Дата завантаження",
   notes: "Коментар", contactPhone: "Контактний телефон", capacityKg: "Вантажопідйомність",
   plateNumber: "Номер", currentCity: "Місто", price: "Ціна", vehicleId: "Машина",
-  cargoId: "Вантаж", offerId: "Пропозиція", status: "Статус", text: "Текст", rating: "Оцінка", waitRatePerHour: "Ставка простою",
+  cargoId: "Вантаж", offerId: "Пропозиція", status: "Статус", text: "Текст", rating: "Оцінка",
 };
 
 export function validationError(err: ZodError) {
