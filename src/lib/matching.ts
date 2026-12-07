@@ -1,5 +1,5 @@
 import { prisma } from "./db";
-import { distancesTo, geocode, geocodePlace, straightKm, type Point } from "./geo";
+import { cityNameUk, distancesTo, geocode, geocodePlace, straightKm, tidyCity, type Point } from "./geo";
 import { telegramNewCargos } from "./telegram";
 
 /**
@@ -82,6 +82,41 @@ export async function ensureCargoCoords(cargoId: string) {
       toLng: to?.lng ?? null,
     },
   });
+}
+
+/**
+ * Назви міст вантажу — українською і з великої літери ("харьков" -> "Харків").
+ * Беремо назву населеного пункту за знайденими координатами; якщо сервіс не знає — лише велика літера.
+ */
+export async function normalizeCargoCities(cargoId: string) {
+  const c = await prisma.cargo.findUnique({
+    where: { id: cargoId },
+    select: { fromCity: true, toCity: true, fromLat: true, fromLng: true, toLat: true, toLng: true },
+  });
+  if (!c) return;
+  const [from, to] = await Promise.all([
+    c.fromLat != null ? cityNameUk({ lat: c.fromLat, lng: c.fromLng! }) : null,
+    c.toLat != null ? cityNameUk({ lat: c.toLat, lng: c.toLng! }) : null,
+  ]);
+  const fromCity = from || tidyCity(c.fromCity);
+  const toCity = to || tidyCity(c.toCity);
+  if (fromCity !== c.fromCity || toCity !== c.toCity) {
+    await prisma.cargo.update({ where: { id: cargoId }, data: { fromCity, toCity } });
+  }
+}
+
+// Вантажі, створені до появи цієї функції, — виправляємо раз на запуск сервера
+let citiesBackfilled = false;
+async function backfillCargoCities() {
+  if (citiesBackfilled) return;
+  citiesBackfilled = true;
+  const recent = await prisma.cargo.findMany({
+    where: { fromLat: { not: null } },
+    select: { id: true },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+  });
+  for (const c of recent) await normalizeCargoCities(c.id).catch((e) => console.error("normalizeCargoCities:", e));
 }
 
 /**
@@ -200,6 +235,7 @@ let lastTick = 0;
 export async function dispatcherTick() {
   if (Date.now() - lastTick < 60_000) return;
   lastTick = Date.now();
+  await backfillCargoCities().catch((e) => console.error("backfillCargoCities:", e));
 
   const cutoff = new Date(Date.now() - WIDEN_AFTER_MIN * 60_000);
   const stale = await prisma.cargo.findMany({

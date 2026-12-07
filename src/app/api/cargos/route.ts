@@ -4,7 +4,7 @@ import {
   getCurrentUser, unauthorized, forbidden, validationError, serverError, requireVerifiedEmail,
 } from "../../../lib/api";
 import { cargoCreateSchema } from "../../../lib/validation";
-import { dispatchCargo, ensureCargoCoords } from "../../../lib/matching";
+import { dispatchCargo, ensureCargoCoords, normalizeCargoCities } from "../../../lib/matching";
 import { distanceBetween } from "../../../lib/geo";
 
 export async function GET(req: Request) {
@@ -101,6 +101,7 @@ export async function POST(req: Request) {
           data: { distanceKm: route.km, routeHours: route.hours, distanceIsRoad: route.isRoad },
         });
       }
+      await normalizeCargoCities(cargo.id).catch((e) => console.error("normalizeCargoCities:", e));
       const result = await dispatchCargo(cargo.id);
       console.log(`AI-диспетчер: вантаж ${cargo.id}, радіус ${result.radiusKm}, сповіщено ${result.notified}`);
     } catch (matchError) {
