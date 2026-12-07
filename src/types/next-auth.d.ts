@@ -6,6 +6,7 @@ declare module "next-auth" {
       id: string;
       role: string;
       isOnline: boolean;
+      iat?: number;
       name?: string | null;
       email?: string | null;
     };

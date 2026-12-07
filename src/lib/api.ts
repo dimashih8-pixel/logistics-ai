@@ -21,9 +21,13 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   if (!sessionUser?.id) return null;
   const user = await prisma.user.findUnique({
     where: { id: sessionUser.id },
-    select: { id: true, role: true, name: true, email: true, isBlocked: true },
+    select: { id: true, role: true, name: true, email: true, isBlocked: true, passwordChangedAt: true },
   });
   if (!user || user.isBlocked) return null;
+  // Пароль змінили після входу (напр. через відновлення) — стара сесія більше не діє
+  if (user.passwordChangedAt && typeof sessionUser.iat === "number" && sessionUser.iat * 1000 < user.passwordChangedAt.getTime() - 1000) {
+    return null;
+  }
   return { id: user.id, role: user.role, name: user.name, email: user.email };
 }
 
@@ -61,7 +65,7 @@ const FIELD_LABELS: Record<string, string> = {
   pricePerKm: "Ціна за км", priceOffered: "Ціна", loadingDate: "Дата завантаження",
   notes: "Коментар", contactPhone: "Контактний телефон", capacityKg: "Вантажопідйомність",
   plateNumber: "Номер", currentCity: "Місто", price: "Ціна", vehicleId: "Машина",
-  cargoId: "Вантаж", offerId: "Пропозиція", status: "Статус", text: "Текст", rating: "Оцінка", waitRatePerHour: "Ставка простою",
+  cargoId: "Вантаж", offerId: "Пропозиція", status: "Статус", text: "Текст", rating: "Оцінка", waitRatePerHour: "Ставка простою", privacyAccepted: "Згода", token: "Посилання",
 };
 
 export function validationError(err: ZodError) {
@@ -76,4 +80,15 @@ export function validationError(err: ZodError) {
 export function serverError(context: string, error: unknown) {
   console.error(context, error);
   return NextResponse.json({ error: "Помилка сервера" }, { status: 500 });
+}
+
+/**
+ * Якщо в налаштуваннях REQUIRE_EMAIL_VERIFICATION=true — публікувати вантажі і пропозиції
+ * можна лише з підтвердженим email. Повертає готову відповідь-відмову або null.
+ */
+export async function requireVerifiedEmail(userId: string) {
+  if (process.env.REQUIRE_EMAIL_VERIFICATION !== "true") return null;
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { emailVerified: true } });
+  if (u?.emailVerified) return null;
+  return forbidden("Спершу підтвердіть email — посилання ми надіслали вам у листі");
 }

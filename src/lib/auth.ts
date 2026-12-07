@@ -1,4 +1,16 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
+
+// Причини відмови у вході, які бачить сторінка входу (через res.code)
+class LockedError extends CredentialsSignin {
+  code = "locked";
+}
+class BlockedError extends CredentialsSignin {
+  code = "blocked";
+}
+
+let dummyHash: string | undefined;
+const MAX_FAILED = 5;
+const LOCK_MINUTES = 15;
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "./db";
 import bcrypt from "bcryptjs";
@@ -21,12 +33,33 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { email: { equals: email, mode: "insensitive" } },
         });
 
-        if (!user || !user.passwordHash) return null;
+        if (!user || !user.passwordHash) {
+          // Порівнюємо з фіктивним хешем, щоб час відповіді не видавав, чи існує такий email
+          dummyHash ??= await bcrypt.hash("dummy-password-for-timing", 12);
+          await bcrypt.compare(password, dummyHash);
+          return null;
+        }
         // Заблокований адміністратором — вхід заборонено
-        if (user.isBlocked) return null;
+        if (user.isBlocked) throw new BlockedError();
+        // Захист від підбору пароля: після 5 невдалих спроб — пауза 15 хвилин
+        if (user.lockedUntil && user.lockedUntil > new Date()) throw new LockedError();
 
         const passwordMatch = await bcrypt.compare(password, user.passwordHash);
-        if (!passwordMatch) return null;
+        if (!passwordMatch) {
+          const failed = user.failedLogins + 1;
+          await prisma.user.update({
+            where: { id: user.id },
+            data:
+              failed >= MAX_FAILED
+                ? { failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60_000) }
+                : { failedLogins: failed },
+          });
+          if (failed >= MAX_FAILED) throw new LockedError();
+          return null;
+        }
+        if (user.failedLogins || user.lockedUntil) {
+          await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
+        }
 
         return {
           id: user.id,
@@ -63,6 +96,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         session.user.role = token.role;
         session.user.id = token.id;
         session.user.isOnline = token.isOnline;
+        session.user.iat = token.iat; // час входу — для скасування старих сесій після зміни пароля
       }
       return session;
     },

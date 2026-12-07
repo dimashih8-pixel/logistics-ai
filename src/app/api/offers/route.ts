@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/db";
 import {
   getCurrentUser, unauthorized, forbidden, notFound, badRequest, conflict,
-  validationError, serverError,
+  validationError, serverError, requireVerifiedEmail,
 } from "../../../lib/api";
 import { offerCreateSchema } from "../../../lib/validation";
 import { isConfirmedStage } from "../../../lib/orderStatus";
@@ -105,6 +105,8 @@ export async function POST(req: Request) {
     const user = await getCurrentUser();
     if (!user) return unauthorized();
     if (user.role !== "CARRIER") return forbidden("Пропозиції можуть надсилати лише перевізники");
+    const notVerified = await requireVerifiedEmail(user.id);
+    if (notVerified) return notVerified;
 
     const parsed = offerCreateSchema.safeParse(await req.json());
     if (!parsed.success) return validationError(parsed.error);
