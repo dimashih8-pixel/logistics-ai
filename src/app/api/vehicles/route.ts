@@ -6,7 +6,7 @@ import {
 } from "../../../lib/api";
 import { vehicleCreateSchema, vehicleStatusSchema, vehicleLocationSchema } from "../../../lib/validation";
 import { geocode, geocodeDetailed } from "../../../lib/geo";
-import { backfillVehicleCoords } from "../../../lib/matching";
+import { backfillVehicleCoords, findCargosForCarrier } from "../../../lib/matching";
 
 // Свои машины текущего перевозчика
 export async function GET(req: Request) {
@@ -64,6 +64,7 @@ export async function POST(req: Request) {
       },
     });
 
+    await findCargosForCarrier(user.id).catch((e) => console.error("findCargosForCarrier:", e));
     return NextResponse.json({ message: "Машину додано", vehicle }, { status: 201 });
   } catch (error) {
     return serverError("Помилка створення машини:", error);
@@ -96,6 +97,7 @@ export async function PATCH(req: Request) {
           locationUpdatedAt: new Date(),
         },
       });
+      await findCargosForCarrier(user.id).catch((e) => console.error("findCargosForCarrier:", e));
       return NextResponse.json({
         message: point
           ? "Місцезнаходження оновлено"
@@ -114,6 +116,10 @@ export async function PATCH(req: Request) {
     });
     if (result.count === 0) return notFound("Машину не знайдено");
 
+    // Машина повернулась з ремонту — шукаємо їй вантажі
+    if (status === "ACTIVE") {
+      await findCargosForCarrier(user.id).catch((e) => console.error("findCargosForCarrier:", e));
+    }
     return NextResponse.json({ message: "Статус оновлено" });
   } catch (error) {
     return serverError("Помилка оновлення машини:", error);

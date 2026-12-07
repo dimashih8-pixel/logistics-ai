@@ -197,6 +197,21 @@ export async function dispatcherTick() {
     take: 5,
   });
 
+  // Вантажі, створені до появи диспетчера (ні разу не розсилались)
+  const never = await prisma.cargo.findMany({
+    where: { status: "PUBLISHED", dispatchedAt: null },
+    select: { id: true },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+  });
+  for (const c of never) {
+    try {
+      await dispatchCargo(c.id);
+    } catch (e) {
+      console.error("Диспетчер: не вдалося розіслати старий вантаж", c.id, e);
+    }
+  }
+
   for (const c of stale) {
     try {
       await dispatchCargo(c.id, { widen: true });
@@ -204,4 +219,94 @@ export async function dispatcherTick() {
       console.error("Диспетчер: не вдалося розширити пошук", c.id, e);
     }
   }
+}
+
+const CARRIER_DEFAULT_RADIUS_KM = 100;
+const CARRIER_MAX_NEW = 20;
+
+/**
+ * Пошук з боку перевізника ("шукаю вантажі автоматично"): коли перевізник виходить онлайн,
+ * оновлює місцезнаходження машини або додає машину — шукаємо для нього вантажі, що вже є на біржі.
+ * Раніше вантаж розсилався лише в момент публікації, і перевізник, що з'явився пізніше,
+ * про нього не дізнавався.
+ *
+ * Радіус — той, у якому зараз шукає сам вантаж (0 = вся Україна); якщо диспетчер для вантажу
+ * ще не запускався — 100 км. Відстань тут по прямій (позначається як така), щоб не витрачати
+ * ліміт дорожніх запитів на кожне оновлення GPS.
+ */
+export async function findCargosForCarrier(carrierId: string) {
+  const carrier = await prisma.user.findUnique({ where: { id: carrierId }, select: { isOnline: true, role: true } });
+  if (!carrier?.isOnline || carrier.role !== "CARRIER") return 0;
+
+  const vehicles = await prisma.vehicle.findMany({
+    where: { carrierId, isAvailable: true, status: "ACTIVE" },
+    select: { id: true, type: true, capacityKg: true, currentLat: true, currentLng: true },
+  });
+  if (vehicles.length === 0) return 0;
+
+  const notified = await prisma.cargoNotification.findMany({ where: { carrierId }, select: { cargoId: true } });
+  const cargos = await prisma.cargo.findMany({
+    where: {
+      status: "PUBLISHED",
+      customerId: { not: carrierId },
+      id: { notIn: notified.map((n) => n.cargoId) },
+      createdAt: { gt: new Date(Date.now() - 30 * 24 * 3600_000) },
+    },
+    select: {
+      id: true, bodyType: true, weightKg: true, fromLat: true, fromLng: true, dispatchRadiusKm: true,
+    },
+    orderBy: { createdAt: "desc" },
+    take: 300,
+  });
+
+  const matches: { cargoId: string; vehicleId: string; km: number | null; radius: number; spare: number }[] = [];
+  for (const c of cargos) {
+    const radius = c.dispatchRadiusKm ?? CARRIER_DEFAULT_RADIUS_KM;
+    const pickup = c.fromLat != null && c.fromLng != null ? { lat: c.fromLat, lng: c.fromLng } : null;
+    let best: (typeof matches)[number] | null = null;
+
+    for (const v of vehicles) {
+      if (c.bodyType !== "OTHER" && v.type !== c.bodyType) continue;
+      if (v.capacityKg < c.weightKg) continue;
+      const km =
+        pickup && v.currentLat != null && v.currentLng != null
+          ? Math.round(straightKm({ lat: v.currentLat, lng: v.currentLng }, pickup))
+          : null;
+      // Без координат (у вантажу чи машини) — лише якщо вантаж шукає по всій Україні або його місце невідоме
+      const fits = km == null ? radius === 0 || !pickup : radius === 0 || km <= radius;
+      if (!fits) continue;
+      const cand = { cargoId: c.id, vehicleId: v.id, km, radius, spare: v.capacityKg - c.weightKg };
+      if (!best || (km ?? Infinity) < (best.km ?? Infinity) || ((km ?? Infinity) === (best.km ?? Infinity) && cand.spare < best.spare)) {
+        best = cand;
+      }
+    }
+    if (best) matches.push(best);
+  }
+
+  const picked = matches.sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity)).slice(0, CARRIER_MAX_NEW);
+  if (picked.length) {
+    await prisma.cargoNotification.createMany({
+      data: picked.map((m) => ({
+        cargoId: m.cargoId,
+        carrierId,
+        vehicleId: m.vehicleId,
+        distanceKm: m.km,
+        distanceIsRoad: false,
+        radiusKm: m.radius,
+        score: m.km != null ? Math.max(0, 1 - m.km / 300) : 0.3,
+        status: "pending",
+        expiresAt: new Date(Date.now() + NOTIFICATION_TTL_MS),
+      })),
+    });
+  }
+  return picked.length;
+}
+
+/** Не частіше разу на 2 хвилини на перевізника (GPS шле точку щохвилини) */
+const lastCarrierSearch = new Map<string, number>();
+export async function findCargosForCarrierThrottled(carrierId: string) {
+  const last = lastCarrierSearch.get(carrierId) ?? 0;
+  if (Date.now() - last < 120_000) return 0;
+  lastCarrierSearch.set(carrierId, Date.now());
+  return findCargosForCarrier(carrierId);
 }

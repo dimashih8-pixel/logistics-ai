@@ -100,6 +100,12 @@ export default function AddVehiclePage() {
               <div>
                 <label className="block text-zinc-400 text-sm mb-2">Вантажопідйомність (кг)</label>
                 <input type="number" placeholder="20000" required onChange={(e) => setFormData({...formData, capacityKg: e.target.value})} className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition" />
+                <p className="text-zinc-500 text-xs mt-1">У кілограмах: 20 т = 20000 кг.</p>
+                {Number(formData.capacityKg) > 0 && Number(formData.capacityKg) < 100 && (
+                  <p className="text-yellow-400 text-xs mt-1">
+                    {formData.capacityKg} кг — це дуже мало. Можливо, ви мали на увазі {Number(formData.capacityKg) * 1000} кг ({formData.capacityKg} т)?
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-zinc-400 text-sm mb-2">Об'єм (м³)</label>

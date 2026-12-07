@@ -5,6 +5,7 @@ import {
 } from "../../../lib/api";
 import { locationSchema, gpsSettingsSchema } from "../../../lib/validation";
 import { reverseGeocode, straightKm } from "../../../lib/geo";
+import { findCargosForCarrierThrottled } from "../../../lib/matching";
 
 /**
  * GPS водія.
@@ -125,6 +126,9 @@ export async function POST(req: Request) {
         });
       }
     }
+
+    // Машина могла під'їхати ближче до вантажів — шукаємо нові (не частіше разу на 2 хв)
+    await findCargosForCarrierThrottled(user!.id).catch((e) => console.error("findCargosForCarrier:", e));
 
     return NextResponse.json({ message: "Місцезнаходження оновлено", city, at: now });
   } catch (e) {
