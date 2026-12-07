@@ -3,9 +3,9 @@ import { prisma } from "./db";
 /**
  * Геодані для AI-диспетчера.
  *
- * Геокодування: OpenStreetMap Nominatim (безкоштовно, без ключа). Правила сервісу:
- * не більше ~1 запиту на секунду і обов'язковий User-Agent. Тому всі результати кешуємо
- * в таблиці GeoCache — кожне місто чи адреса запитується лише один раз.
+ * Геокодування: OpenRouteService Geocoding (той самий ключ ORS_API_KEY), запасний —
+ * OpenStreetMap Nominatim. Усі результати кешуємо в таблиці GeoCache — кожне місто чи
+ * адреса запитується лише один раз.
  *
  * Дорожні відстані: OpenRouteService (безкоштовний тариф, потрібен ключ ORS_API_KEY).
  * Якщо ключа немає або сервіс не відповів — рахуємо по прямій і чесно позначаємо це
@@ -39,36 +39,83 @@ export function straightKm(a: Point, b: Point) {
 
 const normalize = (q: string) => q.trim().toLowerCase().replace(/\s+/g, " ");
 
-/** Координати міста, села чи адреси в Україні. null — якщо не знайдено або сервіс недоступний. */
-export async function geocode(query: string): Promise<Point | null> {
+export type GeocodeResult = { point: Point | null; error: string | null };
+
+// Межі України (з запасом) — відкидаємо випадкові збіги за кордоном
+const inUkraine = (p: Point) => p.lat > 44 && p.lat < 52.5 && p.lng > 22 && p.lng < 40.5;
+
+/** OpenRouteService Geocoding (той самий ключ ORS_API_KEY). З хмарних серверів працює надійно. */
+async function geocodeORS(query: string): Promise<GeocodeResult & { label?: string }> {
+  const apiKey = process.env.ORS_API_KEY;
+  if (!apiKey) return { point: null, error: "немає ключа ORS_API_KEY" };
+  const url =
+    "https://api.openrouteservice.org/geocode/search?size=1&boundary.country=UA&lang=uk&api_key=" +
+    encodeURIComponent(apiKey) +
+    "&text=" +
+    encodeURIComponent(query);
+  const res = await fetchWithTimeout(url, { headers: { Accept: "application/json" } });
+  if (!res.ok) return { point: null, error: `OpenRouteService відповів ${res.status}` };
+  const data = await res.json();
+  const f = data?.features?.[0];
+  const coords = f?.geometry?.coordinates;
+  if (!Array.isArray(coords)) return { point: null, error: "OpenRouteService: місце не знайдено" };
+  const point = { lat: Number(coords[1]), lng: Number(coords[0]) };
+  if (!inUkraine(point)) return { point: null, error: "OpenRouteService: знайдено не в Україні" };
+  return { point, error: null, label: f?.properties?.label };
+}
+
+/** OpenStreetMap Nominatim — запасний варіант (може блокувати хмарні сервери) */
+async function geocodeOSM(query: string): Promise<GeocodeResult & { label?: string }> {
+  const url =
+    "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ua&accept-language=uk&q=" +
+    encodeURIComponent(query);
+  const contact = process.env.GEOCODER_EMAIL ? ` (${process.env.GEOCODER_EMAIL})` : "";
+  const res = await fetchWithTimeout(url, {
+    headers: { "User-Agent": `LogisticsAI/1.0 (logistics-ai on Vercel)${contact}`, Referer: "https://logistics-ai.vercel.app" },
+  });
+  if (!res.ok) return { point: null, error: `OpenStreetMap відповів ${res.status}` };
+  const data = await res.json();
+  const hit = Array.isArray(data) ? data[0] : null;
+  if (!hit) return { point: null, error: "OpenStreetMap: місце не знайдено" };
+  const point = { lat: Number(hit.lat), lng: Number(hit.lon) };
+  if (!Number.isFinite(point.lat) || !inUkraine(point)) return { point: null, error: "OpenStreetMap: некоректні координати" };
+  return { point, error: null, label: hit.display_name };
+}
+
+/**
+ * Координати міста, села чи адреси в Україні + причина, якщо не вийшло.
+ * Порядок: кеш у базі -> OpenRouteService (якщо є ключ) -> OpenStreetMap.
+ */
+export async function geocodeDetailed(query: string): Promise<GeocodeResult> {
   const key = normalize(query);
-  if (key.length < 2) return null;
+  if (key.length < 2) return { point: null, error: "занадто коротка назва" };
 
   const cached = await prisma.geoCache.findUnique({ where: { query: key } });
-  if (cached) return { lat: cached.lat, lng: cached.lng };
+  if (cached) return { point: { lat: cached.lat, lng: cached.lng }, error: null };
 
-  try {
-    const url =
-      "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ua&accept-language=uk&q=" +
-      encodeURIComponent(query);
-    const contact = process.env.GEOCODER_EMAIL ? ` (${process.env.GEOCODER_EMAIL})` : "";
-    const res = await fetchWithTimeout(url, { headers: { "User-Agent": `LogisticsAI/1.0${contact}` } });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const hit = Array.isArray(data) ? data[0] : null;
-    if (!hit) return null;
-
-    const point = { lat: Number(hit.lat), lng: Number(hit.lon) };
-    if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return null;
-
-    await prisma.geoCache
-      .create({ data: { query: key, lat: point.lat, lng: point.lng, label: hit.display_name ?? null } })
-      .catch(() => {}); // паралельний запит міг уже записати — не страшно
-    return point;
-  } catch (e) {
-    console.error("Геокодування не вдалося:", query, e);
-    return null;
+  const errors: string[] = [];
+  for (const provider of [geocodeORS, geocodeOSM]) {
+    try {
+      const r = await provider(query);
+      if (r.point) {
+        await prisma.geoCache
+          .create({ data: { query: key, lat: r.point.lat, lng: r.point.lng, label: r.label ?? null } })
+          .catch(() => {}); // паралельний запит міг уже записати — не страшно
+        return { point: r.point, error: null };
+      }
+      if (r.error) errors.push(r.error);
+    } catch (e: any) {
+      errors.push(e?.name === "AbortError" ? "сервіс не відповів вчасно" : String(e?.message ?? e));
+    }
   }
+  const error = errors.join("; ");
+  console.error("Геокодування не вдалося:", query, error);
+  return { point: null, error };
+}
+
+/** Координати або null (коли причина не потрібна) */
+export async function geocode(query: string): Promise<Point | null> {
+  return (await geocodeDetailed(query)).point;
 }
 
 /** Спершу точна адреса в місті, якщо не знайшлася — просто місто */
