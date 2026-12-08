@@ -6,6 +6,7 @@ import {
 import { cargoCreateSchema } from "../../../lib/validation";
 import { dispatchCargo, ensureCargoCoords, normalizeCargoCities } from "../../../lib/matching";
 import { distanceBetween } from "../../../lib/geo";
+import { archiveStaleCargos } from "../../../lib/archive";
 
 export async function GET(req: Request) {
   try {
@@ -18,15 +19,18 @@ export async function GET(req: Request) {
       if (!user) return unauthorized();
       if (customerId !== user.id) return forbidden();
 
+      await archiveStaleCargos().catch((e) => console.error("archiveStaleCargos:", e));
       const cargos = await prisma.cargo.findMany({
         where: { customerId: user.id },
         orderBy: { createdAt: "desc" },
-        include: { customer: { select: { name: true } } },
+        include: { customer: { select: { name: true } }, order: { select: { id: true } } },
       });
       return NextResponse.json(cargos);
     }
 
     // Публичная биржа: только опубликованные грузы
+    // Прострочені вантажі прибираємо перед показом (не частіше разу на 10 хв)
+    await archiveStaleCargos().catch((e) => console.error("archiveStaleCargos:", e));
     const cargos = await prisma.cargo.findMany({
       where: { status: "PUBLISHED" },
       orderBy: { createdAt: "desc" },

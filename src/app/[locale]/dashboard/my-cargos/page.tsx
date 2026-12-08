@@ -53,13 +53,38 @@ export default function MyCargosPage() {
                     </span>
                   </div>
                   <div className="mt-auto pt-4 border-t border-zinc-800 text-sm text-zinc-300">
-                    <p>Статус: <span className="font-bold text-yellow-400">{translateStatus(cargo.status)}</span></p>
+                    <p>Статус: <span className="font-bold text-yellow-400">{cargo.status === "CANCELLED" && !cargo.order ? "В архіві" : translateStatus(cargo.status)}</span></p>
                     <p className="mt-2 text-blue-400 text-xs">Натисніть, щоб переглянути пропозиції →</p>
                   </div>
                 </Link>
 
+                {/* Вантаж в архіві: дата завантаження минула — можна продовжити з новою датою */}
+                {cargo.status === "CANCELLED" && !cargo.order && (
+                  <div className="mt-3 p-3 rounded-xl bg-zinc-800/70 border border-zinc-700 text-sm">
+                    <p className="text-zinc-300">📦 Знято з біржі — дата завантаження минула. Ще актуально?</p>
+                    <form
+                      className="flex flex-wrap gap-2 mt-2"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const date = (e.currentTarget.elements.namedItem("d") as HTMLInputElement).value;
+                        const res = await fetch(`/api/cargos/${cargo.id}/renew`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ loadingDate: date }),
+                        });
+                        const d = await res.json().catch(() => ({}));
+                        if (res.ok) window.location.reload();
+                        else alert(d.error || "Не вдалося продовжити");
+                      }}
+                    >
+                      <input name="d" type="date" required min={new Date().toLocaleDateString("sv-SE")} className="px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-600 text-white" />
+                      <button type="submit" className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold">🔄 Продовжити</button>
+                    </form>
+                  </div>
+                )}
+
                 {/* Кнопка удаления (вне ссылки) — лише поки немає замовлення */}
-                {cargo.status === "PUBLISHED" && (
+                {(cargo.status === "PUBLISHED" || (cargo.status === "CANCELLED" && !cargo.order)) && (
 <button 
                     onClick={async () => {
                       if (confirm("Ви впевнені, що хочете видалити цей вантаж?")) {
