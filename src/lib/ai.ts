@@ -131,13 +131,19 @@ async function callGemini(model: string, key: string, body: string, way: (typeof
   }
 }
 
+const kyivToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" });
+
 export async function parseCargoText(text: string): Promise<ParsedCargo> {
+  return clean(await geminiJson([{ text: prompt(text, kyivToday()) }], SCHEMA));
+}
+
+/** Запит до Gemini з відповіддю у JSON за схемою. parts — текст і/або аудіо (inline_data). */
+async function geminiJson(parts: any[], schema: any): Promise<any> {
   const key = (process.env.GEMINI_API_KEY || "").trim();
   if (!key) throw new AiError("ШІ-диспетчер ще не підключено", "GEMINI_API_KEY не задано");
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" });
   const body = JSON.stringify({
-    contents: [{ role: "user", parts: [{ text: prompt(text, today) }] }],
-    generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: SCHEMA },
+    contents: [{ role: "user", parts }],
+    generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: schema },
   });
 
   let lastStatus = 0;
@@ -162,7 +168,7 @@ export async function parseCargoText(text: string): Promise<ParsedCargo> {
         workingModel = model;
         console.log(`ШІ-диспетчер: модель ${model}, ключ через ${way}`);
         try {
-          return clean(JSON.parse(raw));
+          return JSON.parse(raw);
         } catch {
           throw new AiError("ШІ відповів незрозуміло, спробуйте ще раз", raw.slice(0, 300));
         }
@@ -224,5 +230,70 @@ function clean(d: any): ParsedCargo {
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date))) out.loadingDate = date;
 
   for (const k of Object.keys(out) as (keyof ParsedCargo)[]) if (out[k] === undefined) delete out[k];
+  return out;
+}
+
+// ---------- Запит водителя: "я в Полтаві, тент 20 т, вільний завтра, в бік Києва" ----------
+
+export type DriverRequest = {
+  city?: string;        // де зараз водій / машина
+  bodyType?: string;    // тип кузова
+  capacityKg?: number;  // вантажопідйомність
+  date?: string;        // з якого дня вільний, YYYY-MM-DD
+  toCity?: string;      // бажаний напрямок
+  minPrice?: number;    // мінімальна ціна за рейс, грн
+  transcript?: string;  // що сказав водій (для голосових)
+  notAboutCargo?: boolean; // повідомлення не про пошук вантажу
+};
+
+const DRIVER_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    city: str,
+    bodyType: { type: "STRING", enum: BODY_CODES },
+    capacityKg: num,
+    date: str,
+    toCity: str,
+    minPrice: num,
+    transcript: str,
+    notAboutCargo: { type: "BOOLEAN" },
+  },
+};
+
+function driverPrompt(today: string, voice: boolean) {
+  return `Ти диспетчер української вантажної біржі. Водій-перевізник шукає вантаж і ${voice ? "надіслав голосове повідомлення" : "написав повідомлення"}.
+Сьогодні ${today} (Київ). Витягни:
+- city — місто, де зараз водій або машина, українською в називному відмінку з великої літери ("в Харькове" → "Харків").
+- bodyType — тип кузова, коди: ${BODY_CODES.join(", ")} ("фура", "тент", "шторка" → TENT; "реф", "холодильник" → REEFER; "ізотерм" → ISOTHERM). Якщо не сказано — пропусти.
+- capacityKg — вантажопідйомність у кг ("20т", "двадцятка" → 20000; "п'ятитонник" → 5000).
+- date — з якого дня вільний, YYYY-MM-DD ("сьогодні", "завтра", "в понеділок" рахуй від сьогодні). Не сказано — пропусти.
+- toCity — бажаний напрямок/місто розвантаження, якщо названо ("в бік Києва" → "Київ"; "куди завгодно" — пропусти).
+- minPrice — мінімальна ціна за рейс у гривнях, якщо названо.
+${voice ? "- transcript — дослівно, що сказав водій (коротко).\n" : ""}- notAboutCargo = true, якщо повідомлення взагалі не про пошук вантажу (привітання, питання не по темі).
+Нічого не вигадуй.`;
+}
+
+export async function parseDriverRequest(input: { text?: string; audioBase64?: string; mime?: string }): Promise<DriverRequest> {
+  const voice = Boolean(input.audioBase64);
+  const parts: any[] = [{ text: driverPrompt(kyivToday(), voice) }];
+  if (voice) parts.push({ inline_data: { mime_type: input.mime || "audio/ogg", data: input.audioBase64 } });
+  else parts.push({ text: `Повідомлення водія:\n"""${(input.text || "").slice(0, 1000)}"""` });
+
+  const d = await geminiJson(parts, DRIVER_SCHEMA);
+  const out: DriverRequest = {};
+  const s = (v: any, max = 80) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+  out.city = s(d.city);
+  out.toCity = s(d.toCity);
+  out.transcript = s(d.transcript, 300);
+  out.bodyType = BODY_CODES.includes(d.bodyType) ? d.bodyType : undefined;
+  if (typeof d.capacityKg === "number" && d.capacityKg > 0) {
+    const kg = d.capacityKg < 100 ? d.capacityKg * 1000 : d.capacityKg; // "20" без одиниць — це тонни
+    if (kg <= 200000) out.capacityKg = Math.round(kg);
+  }
+  if (typeof d.minPrice === "number" && d.minPrice >= 100 && d.minPrice <= 10000000) out.minPrice = Math.round(d.minPrice);
+  const date = s(d.date, 10);
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date))) out.date = date;
+  out.notAboutCargo = d.notAboutCargo === true;
+  for (const k of Object.keys(out) as (keyof DriverRequest)[]) if (out[k] === undefined) delete out[k];
   return out;
 }

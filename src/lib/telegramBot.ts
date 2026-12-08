@@ -4,6 +4,8 @@ import { consumeToken } from "./tokens";
 import { createOffer } from "./offers";
 import { findCargosForCarrier } from "./matching";
 import { appUrl, ensureTelegramSchema, esc, sendMessage, tg } from "./telegram";
+import { aiConfigured, parseDriverRequest, AiError } from "./ai";
+import { driverSearch } from "./driverSearch";
 
 let cachedUsername: string | null = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, "") || null;
 export async function botUsername() {
@@ -14,6 +16,9 @@ export async function botUsername() {
 }
 
 const HELP = [
+  "🔎 Напишіть або скажіть голосом, де ви і яка машина, — я підберу вантажі.",
+  "Наприклад: <i>я в Полтаві, тент 20 т, вільний завтра, в бік Києва</i>",
+  "",
   "Команди:",
   "/online — я на лінії, надсилати вантажі",
   "/offline — пауза, не надсилати",
@@ -34,9 +39,11 @@ export async function handleUpdate(update: any) {
   if (update.callback_query) return handleCallback(update.callback_query);
 
   const msg = update.message;
-  if (!msg?.chat || msg.chat.type !== "private" || typeof msg.text !== "string") return;
+  if (!msg?.chat || msg.chat.type !== "private") return;
   const chatId = String(msg.chat.id);
-  const text = msg.text.trim();
+  const voice = msg.voice || msg.audio;
+  if (typeof msg.text !== "string" && !voice) return;
+  const text = (msg.text || "").trim();
 
   // Прив'язка: /start <одноразовий токен з кабінету>
   if (text.startsWith("/start")) {
@@ -96,7 +103,58 @@ export async function handleUpdate(update: any) {
     return;
   }
 
+  // Водій пише або каже, де він і яка машина — ШІ шукає вантажі
+  if (u.role === "CARRIER" && aiConfigured() && (voice || (text && !text.startsWith("/")))) {
+    if (u.isBlocked) return;
+    await tg("sendChatAction", { chat_id: chatId, action: "typing" });
+    try {
+      let req;
+      if (voice) {
+        if ((voice.duration ?? 0) > 60) {
+          await sendMessage(chatId, "🎙 Голосове задовге — скажіть коротко, до хвилини: де ви, яка машина, коли вільні.");
+          return;
+        }
+        const audio = await downloadFile(voice.file_id);
+        if (!audio) {
+          await sendMessage(chatId, "Не вдалося отримати голосове. Спробуйте ще раз або напишіть текстом.");
+          return;
+        }
+        req = await parseDriverRequest({ audioBase64: audio, mime: voice.mime_type || "audio/ogg" });
+      } else {
+        req = await parseDriverRequest({ text });
+      }
+      if (req.notAboutCargo || (!req.city && !req.bodyType && !req.capacityKg && !req.date && !req.toCity)) {
+        await sendMessage(chatId, (req.transcript ? `🎙 «${esc(req.transcript)}»\n\n` : "") + HELP);
+        return;
+      }
+      if (req.transcript) await sendMessage(chatId, `🎙 Почув: «${esc(req.transcript)}»`);
+      await driverSearch(u.id, chatId, req);
+    } catch (e) {
+      console.error("ШІ для водія:", e);
+      await sendMessage(chatId, e instanceof AiError ? `⚠️ ${esc(e.userMessage)}` : "⚠️ Щось пішло не так. Спробуйте ще раз за хвилину.");
+    }
+    return;
+  }
+
   await sendMessage(chatId, HELP);
+}
+
+/** Завантажує файл (голосове) з Telegram і повертає base64 */
+async function downloadFile(fileId: string): Promise<string | null> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const info = await tg("getFile", { file_id: fileId });
+  const path = info?.ok ? info.result.file_path : null;
+  if (!token || !path) return null;
+  try {
+    const res = await fetch(`https://api.telegram.org/file/bot${token}/${path}`);
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 5 * 1024 * 1024) return null;
+    return buf.toString("base64");
+  } catch (e) {
+    console.error("Telegram getFile:", e);
+    return null;
+  }
 }
 
 async function handleCallback(q: any) {
