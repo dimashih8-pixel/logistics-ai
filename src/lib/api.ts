@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { ZodError } from "zod";
 import { auth } from "./auth";
 import { prisma } from "./db";
@@ -79,6 +79,12 @@ export function validationError(err: ZodError) {
 
 export function serverError(context: string, error: unknown) {
   console.error(context, error);
+  // Власнику — в Telegram; after() відправляє вже після відповіді користувачу, не затримуючи її
+  try {
+    after(() => import("./alerts").then((m) => m.alertOwner(context, error)).catch(() => {}));
+  } catch {
+    import("./alerts").then((m) => m.alertOwner(context, error)).catch(() => {});
+  }
   return NextResponse.json({ error: "Помилка сервера" }, { status: 500 });
 }
 
