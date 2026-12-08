@@ -139,12 +139,32 @@ export async function parseCargoText(text: string): Promise<ParsedCargo> {
 
 /** Запит до Gemini з відповіддю у JSON за схемою. parts — текст і/або аудіо (inline_data). */
 async function geminiJson(parts: any[], schema: any): Promise<any> {
-  const key = (process.env.GEMINI_API_KEY || "").trim();
-  if (!key) throw new AiError("ШІ-диспетчер ще не підключено", "GEMINI_API_KEY не задано");
-  const body = JSON.stringify({
+  const raw = await geminiCall({
     contents: [{ role: "user", parts }],
     generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: schema },
   });
+  try {
+    return JSON.parse(raw || "{}");
+  } catch {
+    throw new AiError("ШІ відповів незрозуміло, спробуйте ще раз", raw.slice(0, 300));
+  }
+}
+
+/** Звичайна текстова відповідь: системна інструкція + історія розмови */
+export async function geminiChat(system: string, history: { role: "user" | "model"; text: string }[]): Promise<string> {
+  const raw = await geminiCall({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: history.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
+    generationConfig: { temperature: 0.3, maxOutputTokens: 600 },
+  });
+  return raw.trim();
+}
+
+/** Запит до Gemini з перебором моделей і способів передачі ключа; повертає текст відповіді */
+async function geminiCall(payload: Record<string, unknown>): Promise<string> {
+  const key = (process.env.GEMINI_API_KEY || "").trim();
+  if (!key) throw new AiError("ШІ ще не підключено", "GEMINI_API_KEY не задано");
+  const body = JSON.stringify(payload);
 
   let lastStatus = 0;
   let lastText = "";
@@ -164,14 +184,9 @@ async function geminiJson(parts: any[], schema: any): Promise<any> {
       }
       if (res.ok) {
         const data = await res.json();
-        const raw = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "{}";
+        const raw: string = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "";
         workingModel = model;
-        console.log(`ШІ-диспетчер: модель ${model}, ключ через ${way}`);
-        try {
-          return JSON.parse(raw);
-        } catch {
-          throw new AiError("ШІ відповів незрозуміло, спробуйте ще раз", raw.slice(0, 300));
-        }
+        return raw;
       }
       lastStatus = res.status;
       lastText = (await res.text().catch(() => "")).slice(0, 500);

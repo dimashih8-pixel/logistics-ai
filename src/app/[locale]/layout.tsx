@@ -7,6 +7,7 @@ import { Providers } from '../../components/Providers';
 import { notFound } from 'next/navigation';
 import { isLocale } from '../../i18n/routing';
 import { EmailVerifyBanner } from '../../components/EmailVerifyBanner';
+import { AiHelpWidget } from '../../components/AiHelpWidget';
 import Link from 'next/link';
 
 const SITE_URL = (process.env.APP_URL || "https://logistics-ai-w5md.vercel.app").replace(/\/$/, "");
@@ -49,6 +50,7 @@ export default async function RootLayout(props: {
           <NextIntlClientProvider messages={messages}>
            <Navbar /> {props.children}
            <EmailVerifyBanner />
+           <AiHelpWidget />
            <footer className="relative z-10 bg-zinc-950 border-t border-zinc-900 text-zinc-500 text-xs pt-6 pb-28 px-4 text-center flex flex-wrap justify-center gap-x-4 gap-y-2">
              <span>© {new Date().getFullYear()} LOGISTICS AI</span>
              <Link href="/uk/how-it-works" className="hover:text-white underline">Як це працює</Link>
