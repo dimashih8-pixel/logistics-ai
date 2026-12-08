@@ -1,8 +1,8 @@
 import Link from "next/link";
 
-// ⚠️ Заповніть перед запуском для реальних користувачів:
-const OPERATOR = "ФОП ____________ (ПІБ власника сайту)"; // хто відповідає за дані (володілець персональних даних)
-const CONTACT_EMAIL = "privacy@____________"; // email для запитів щодо даних
+// Володілець персональних даних. Після реєстрації ФОП — замінити на "ФОП Шиш Дмитро Олегович"
+const OPERATOR = "Шиш Дмитро Олегович";
+const CONTACT_EMAIL = "dimashih8@gmail.com"; // email для запитів щодо даних і підтримки
 const UPDATED = "08.12.2026";
 
 const H = ({ children }: { children: React.ReactNode }) => <h2 className="text-xl font-bold text-white mt-8 mb-3">{children}</h2>;
@@ -80,7 +80,7 @@ export default function PrivacyPage() {
           <li>звернутися до Уповноваженого Верховної Ради України з прав людини, якщо вважаєте, що ваші права порушено.</li>
         </ul>
         <p className="mt-2">
-          Для запитів пишіть на <b>{CONTACT_EMAIL}</b> з email, на який зареєстровано акаунт. Відповідаємо протягом 30 днів.
+          Для запитів пишіть на <a href={`mailto:${CONTACT_EMAIL}`} className="text-blue-400 hover:underline"><b>{CONTACT_EMAIL}</b></a> з email, на який зареєстровано акаунт. Відповідаємо протягом 30 днів.
         </p>
 
         <H>8. Зміни</H>
