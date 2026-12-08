@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { translateStatus } from "../../../../../lib/orderStatus";
 import { tons } from "../../../../../lib/labels";
+import { RiskBadge } from "../../../../../components/RiskBadge";
 
 const fmtDist = (km: number | null | undefined, road: boolean) =>
   km == null ? "—" : road ? `${km} км` : `≈ ${km} км`;
@@ -62,7 +63,7 @@ export default function CargoDetailsPage() {
     <div className="min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
       <div className="max-w-5xl mx-auto">
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-8">
-          <h1 className="text-3xl font-bold text-white">Вантаж: {cargo.fromCity} → {cargo.toCity}</h1>
+          <h1 className="text-3xl font-bold text-white">Вантаж: {cargo.fromCity} → {cargo.toCity} <RiskBadge on={cargo.riskZone} /></h1>
           <Link href="/uk/dashboard/my-cargos" className="text-zinc-400 hover:text-white">← Назад</Link>
         </div>
 

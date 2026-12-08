@@ -263,3 +263,29 @@ export const tidyCity = (s: string) => {
   const t = s.trim().replace(/\s+/g, " ");
   return t ? t[0].toLocaleUpperCase("uk") + t.slice(1) : t;
 };
+
+/**
+ * Область за координатами (для перевірки повітряних тривог), напр. «Полтавська область» або «м. Київ».
+ * Кешуємо з округленням ~1 км.
+ */
+export async function oblastOf(p: Point): Promise<string | null> {
+  const key = `obl:${p.lat.toFixed(2)},${p.lng.toFixed(2)}`;
+  const cached = await prisma.geoCache.findUnique({ where: { query: key } }).catch(() => null);
+  if (cached) return cached.label;
+
+  let name: string | null = null;
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=5&accept-language=uk&lat=${p.lat}&lon=${p.lng}`;
+    const email = process.env.GEOCODER_EMAIL ? ` (${process.env.GEOCODER_EMAIL})` : "";
+    const res = await fetchWithTimeout(url, { headers: { "User-Agent": `LogisticsAI/1.0 (logistics-ai on Vercel)${email}` } });
+    if (res.ok) {
+      const a = (await res.json())?.address;
+      const state: string | undefined = a?.state || a?.region;
+      if (state) name = /^Київ$/i.test(state.trim()) ? "м. Київ" : state.trim();
+    }
+  } catch (e) {
+    console.error("Область за координатами не визначена:", e);
+  }
+  if (name) await prisma.geoCache.create({ data: { query: key, lat: p.lat, lng: p.lng, label: name } }).catch(() => {});
+  return name;
+}

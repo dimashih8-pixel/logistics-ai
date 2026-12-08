@@ -8,6 +8,8 @@ import { calcWait, finishedWaitCharge } from "./downtime";
 import { freeVehicle, type FlowResult } from "./orderFlow";
 import { appUrl, esc, notifyUser } from "./telegram";
 import { alertOwner } from "./alerts";
+import { checkAlerts } from "./airAlerts";
+import { oblastOf } from "./geo";
 
 const fail = (status: 403 | 404 | 409, error: string): FlowResult => ({ ok: false, status, error });
 
@@ -40,6 +42,21 @@ export function ensureIncidentSchema() {
       )`);
       await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "OrderIncident_orderId_idx" ON "OrderIncident"("orderId")`);
       await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "OrderIncident_guiltyUserId_status_idx" ON "OrderIncident"("guiltyUserId", "status")`);
+      await prisma.$executeRawUnsafe(`ALTER TABLE "OrderIncident" ADD COLUMN IF NOT EXISTS "alertConfirmed" BOOLEAN`);
+      await prisma.$executeRawUnsafe(`ALTER TABLE "OrderIncident" ADD COLUMN IF NOT EXISTS "alertCheck" TEXT`);
+      await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "IncidentFile" (
+        "id" TEXT NOT NULL,
+        "incidentId" TEXT NOT NULL,
+        "orderId" TEXT NOT NULL,
+        "uploaderId" TEXT NOT NULL,
+        "name" TEXT NOT NULL,
+        "mime" TEXT NOT NULL,
+        "size" INTEGER NOT NULL,
+        "data" BYTEA NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT "IncidentFile_pkey" PRIMARY KEY ("id")
+      )`);
+      await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "IncidentFile_incidentId_idx" ON "IncidentFile"("incidentId")`);
     })().catch((e) => {
       schemaReady = null; // наступного разу спробуємо знову
       throw e;
@@ -50,7 +67,85 @@ export function ensureIncidentSchema() {
 
 export async function listIncidents(orderId: string) {
   await ensureIncidentSchema();
-  return prisma.orderIncident.findMany({ where: { orderId }, orderBy: { createdAt: "asc" } });
+  const [items, files] = await Promise.all([
+    prisma.orderIncident.findMany({ where: { orderId }, orderBy: { createdAt: "asc" } }),
+    // Без самих даних файлів — лише опис; файл віддається окремим запитом
+    prisma.incidentFile.findMany({
+      where: { orderId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, incidentId: true, uploaderId: true, name: true, mime: true, size: true, createdAt: true },
+    }),
+  ]);
+  return items.map((i) => ({ ...i, files: files.filter((f) => f.incidentId === i.id) }));
+}
+
+// ---------- Фото і документи-підтвердження ----------
+export const FILE_MAX_BYTES = 3 * 1024 * 1024;
+export const FILES_PER_USER = 5;
+
+/** Тип файлу визначаємо за вмістом, а не за назвою */
+function sniffMime(b: Uint8Array): string | null {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
+  if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return "application/pdf";
+  return null;
+}
+
+export async function addIncidentFile(
+  userId: string,
+  orderId: string,
+  incidentId: string,
+  file: { name: string; bytes: Uint8Array }
+): Promise<FlowResult & { file?: any }> {
+  await ensureIncidentSchema();
+  const order = await prisma.order.findUnique({ where: { id: orderId }, select: { customerId: true, carrierId: true } });
+  if (!order || (order.customerId !== userId && order.carrierId !== userId)) return fail(404, "Замовлення не знайдено");
+  const inc = await prisma.orderIncident.findUnique({ where: { id: incidentId }, select: { orderId: true } });
+  if (!inc || inc.orderId !== orderId) return fail(404, "Заявку не знайдено");
+
+  if (file.bytes.length === 0) return fail(409, "Порожній файл");
+  if (file.bytes.length > FILE_MAX_BYTES) return fail(409, "Файл завеликий (до 3 МБ)");
+  const mime = sniffMime(file.bytes);
+  if (!mime) return fail(409, "Можна лише фото (JPG, PNG, WEBP) або PDF");
+  const count = await prisma.incidentFile.count({ where: { incidentId, uploaderId: userId } });
+  if (count >= FILES_PER_USER) return fail(409, `Не більше ${FILES_PER_USER} файлів до однієї заявки`);
+
+  const name = file.name.replace(/[^\wа-яА-ЯіїєґІЇЄҐ .-]/g, "").slice(0, 80) || (mime === "application/pdf" ? "document.pdf" : "photo.jpg");
+  const created = await prisma.incidentFile.create({
+    data: { incidentId, orderId, uploaderId: userId, name, mime, size: file.bytes.length, data: Buffer.from(file.bytes) },
+    select: { id: true, incidentId: true, uploaderId: true, name: true, mime: true, size: true, createdAt: true },
+  });
+  return { ok: true, message: "Файл додано", file: created };
+}
+
+/** Файл — лише сторонам замовлення і адміністратору */
+export async function getIncidentFile(user: { id: string; role: string }, fileId: string) {
+  await ensureIncidentSchema();
+  const f = await prisma.incidentFile.findUnique({ where: { id: fileId } });
+  if (!f) return null;
+  if (user.role !== "ADMIN") {
+    const order = await prisma.order.findUnique({ where: { id: f.orderId }, select: { customerId: true, carrierId: true } });
+    if (!order || (order.customerId !== user.id && order.carrierId !== user.id)) return null;
+  }
+  return f;
+}
+
+/** Області маршруту і поточного місця водія — для перевірки тривог */
+async function routeOblasts(order: { carrierId: string; cargo: { fromLat: number | null; fromLng: number | null; toLat: number | null; toLng: number | null } }) {
+  const points: { lat: number; lng: number }[] = [];
+  const c = order.cargo;
+  if (c.fromLat != null && c.fromLng != null) points.push({ lat: c.fromLat, lng: c.fromLng });
+  if (c.toLat != null && c.toLng != null) points.push({ lat: c.toLat, lng: c.toLng });
+  const carrier = await prisma.user.findUnique({
+    where: { id: order.carrierId },
+    select: { gpsEnabled: true, lastLat: true, lastLng: true, locationAt: true },
+  });
+  if (carrier?.gpsEnabled && carrier.lastLat != null && carrier.lastLng != null && carrier.locationAt && Date.now() - carrier.locationAt.getTime() < 60 * 60_000) {
+    points.push({ lat: carrier.lastLat, lng: carrier.lastLng });
+  }
+  const names = await Promise.all(points.map((p) => oblastOf(p).catch(() => null)));
+  return [...new Set(names.filter(Boolean) as string[])];
 }
 
 /** Повідомити про зрив або воєнні обставини */
@@ -60,7 +155,10 @@ export async function reportIncident(
   input: { reason: string; cancel?: boolean; text: string }
 ): Promise<FlowResult & { incident?: any }> {
   await ensureIncidentSchema();
-  const order = await prisma.order.findUnique({ where: { id: orderId }, include: { cargo: { select: { loadingDate: true, fromCity: true, toCity: true } } } });
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: { cargo: { select: { loadingDate: true, fromCity: true, toCity: true, fromLat: true, fromLng: true, toLat: true, toLng: true } } },
+  });
   if (!order || (order.customerId !== userId && order.carrierId !== userId)) return fail(404, "Замовлення не знайдено");
 
   const rule = INCIDENT_RULES[input.reason];
@@ -138,6 +236,22 @@ export async function reportIncident(
   });
   if (!incident) return fail(409, "Статус замовлення вже змінено, оновіть сторінку");
 
+  // Тривога / обстріл — автоматична перевірка через alerts.in.ua (за останні 3 години)
+  let alertLine = "";
+  if (input.reason === "AIR_ALERT" || input.reason === "WAR_DAMAGE") {
+    try {
+      const check = await checkAlerts(await routeOblasts(order), new Date(Date.now() - 3 * 3600_000));
+      if (check) {
+        await prisma.orderIncident.update({ where: { id: incident.id }, data: { alertConfirmed: check.confirmed, alertCheck: check.details } });
+        incident.alertConfirmed = check.confirmed;
+        incident.alertCheck = check.details;
+        alertLine = check.confirmed ? `✅ Тривогу підтверджено (alerts.in.ua): ${esc(check.details)}` : `❔ ${esc(check.details)}`;
+      }
+    } catch (e) {
+      console.error("Перевірка тривог:", e);
+    }
+  }
+
   // Іншій стороні — в Telegram
   const other = side === "carrier" ? order.customerId : order.carrierId;
   const who = side === "carrier" ? "Перевізник" : "Замовник";
@@ -148,6 +262,7 @@ export async function reportIncident(
     route,
     `${who}: ${esc(input.text.slice(0, 300))}`,
     cancels ? "Перевезення скасовано." : "Перевезення продовжується із затримкою.",
+    alertLine,
     money > 0
       ? guiltyUserId === other
         ? `💸 Компенсація з вашого боку: <b>${money} грн</b>`

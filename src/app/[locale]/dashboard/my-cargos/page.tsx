@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { translateStatus } from "../../../../lib/orderStatus";
+import { RiskBadge } from "../../../../components/RiskBadge";
 
 export default function MyCargosPage() {
   const { data: session } = useSession();
@@ -44,7 +45,7 @@ export default function MyCargosPage() {
                   <div className="flex justify-between items-start mb-4">
                     <div>
                       <h3 className="text-2xl font-bold text-white group-hover:text-blue-400 transition-colors">
-                        {cargo.fromCity} → {cargo.toCity}
+                        {cargo.fromCity} → {cargo.toCity} <RiskBadge on={cargo.riskZone} />
                       </h3>
                       <p className="text-zinc-400 text-sm mt-1">{cargo.title}</p>
                     </div>

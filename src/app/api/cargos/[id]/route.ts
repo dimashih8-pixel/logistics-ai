@@ -3,6 +3,7 @@ import { prisma } from "../../../../lib/db";
 import {
   getCurrentUser, unauthorized, forbidden, notFound, conflict, serverError,
 } from "../../../../lib/api";
+import { riskSet, setCargoRisk } from "../../../../lib/cargoRisk";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -18,17 +19,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       },
     });
     if (!cargo) return notFound();
+    const riskZone = (await riskSet([cargo.id])).has(cargo.id);
 
     const isOwner = user?.id === cargo.customerId;
-    if (isOwner) return NextResponse.json(cargo);
+    if (isOwner) return NextResponse.json({ ...cargo, riskZone });
 
     // Неопубліковані вантажі бачить лише власник
     if (cargo.status !== "PUBLISHED") return notFound();
 
     // Іншим — без телефону (він відкривається після підтвердження) і без даних замовлення
     const { contactPhone, order, _count, ...rest } = cargo;
-    if (!user) return NextResponse.json({ ...rest, contactPhone: null, priceOffered: null, pricePerKm: null });
-    return NextResponse.json({ ...rest, contactPhone: null });
+    if (!user) return NextResponse.json({ ...rest, riskZone, contactPhone: null, priceOffered: null, pricePerKm: null });
+    return NextResponse.json({ ...rest, riskZone, contactPhone: null });
   } catch (error) {
     return serverError("Ошибка получения груза:", error);
   }
@@ -54,6 +56,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       prisma.cargoNotification.deleteMany({ where: { cargoId: id } }),
       prisma.cargo.delete({ where: { id } }),
     ]);
+    await setCargoRisk(id, false).catch(() => {});
 
     return NextResponse.json({ message: "Вантаж видалено" });
   } catch (error) {

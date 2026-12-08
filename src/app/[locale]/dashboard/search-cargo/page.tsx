@@ -4,6 +4,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { CargoFilters, CargoFilterState } from "./components/CargoFilters";
 import { bodyTypeLabel, tons } from "../../../../lib/labels";
+import { RiskBadge } from "../../../../components/RiskBadge";
 
 const initialFilters: CargoFilterState = {
   fromCity: "",
@@ -152,7 +153,7 @@ export default function SearchCargoPage() {
               <div key={cargo.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 flex flex-col hover:border-zinc-600 transition-all">
                 <div className="flex justify-between items-start mb-4">
                   <div>
-                    <h3 className="text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity}</h3>
+                    <h3 className="text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity} <RiskBadge on={cargo.riskZone} /></h3>
                     <p className="text-zinc-400 text-sm mt-1">{cargo.title}</p>
                     {cargo.distanceKm != null && (
                       <p className="text-zinc-500 text-xs mt-1">📏 {cargo.distanceIsRoad ? "" : "≈ "}{cargo.distanceKm} км{cargo.distanceIsRoad ? " по дорозі" : ""}</p>
