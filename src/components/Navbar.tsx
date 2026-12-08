@@ -111,6 +111,9 @@ export function Navbar() {
           </>
         ) : (
           <>
+            <Link href="/uk/how-it-works" className="hidden sm:inline hover:text-blue-400 transition whitespace-nowrap">
+              Як це працює
+            </Link>
             <Link href="/uk/login" className="hover:text-blue-400 transition whitespace-nowrap">
               Увійти
             </Link>

@@ -45,6 +45,9 @@ export default function Home() {
               Знайти вантаж
             </Link>
           </div>
+          <Link href="/uk/how-it-works" className="inline-block mt-5 text-gray-100 underline underline-offset-4 decoration-white/40 hover:decoration-white [text-shadow:0_2px_8px_rgba(0,0,0,0.9)]">
+            Як це працює? →
+          </Link>
         </div>
 
         {/* Список доступных грузов (Демо-режим) */}
