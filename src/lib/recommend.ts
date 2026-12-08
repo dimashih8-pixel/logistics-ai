@@ -81,7 +81,7 @@ export function recommendOffers(offers: OfferForRec[]): Map<string, Recommendati
       );
       reasons.push(
         `${done} ${plural(done, "завершене перевезення", "завершені перевезення", "завершених перевезень")}` +
-          (cancelled ? `, ${cancelled} ${plural(cancelled, "скасоване", "скасовані", "скасованих")}` : ", без скасувань")
+          (cancelled ? `, ${cancelled} ${plural(cancelled, "зрив", "зриви", "зривів")} з його вини` : ", без зривів")
       );
       if (late) reasons.push(`${late} ${plural(late, "запізнення", "запізнення", "запізнень")} на завантаження`);
     } else {

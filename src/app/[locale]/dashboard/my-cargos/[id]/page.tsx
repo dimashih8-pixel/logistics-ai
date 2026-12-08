@@ -132,7 +132,7 @@ export default function CargoDetailsPage() {
                   <th className="p-4">Оцінка</th>
                   <th className="p-4">Рейтинг</th>
                   <th className="p-4">Завершено</th>
-                  <th className="p-4">Скасовано</th>
+                  <th className="p-4">Зриви</th>
                   <th className="p-4">Запізнення</th>
                   <th className="p-4">Скарги</th>
                   <th className="p-4">Документи</th>

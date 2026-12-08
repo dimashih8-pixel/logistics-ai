@@ -59,9 +59,13 @@ export default function MyCargosPage() {
                 </Link>
 
                 {/* Вантаж в архіві: дата завантаження минула — можна продовжити з новою датою */}
-                {cargo.status === "CANCELLED" && !cargo.order && (
+                {cargo.status === "CANCELLED" && (!cargo.order || cargo.order.status === "CANCELLED") && (
                   <div className="mt-3 p-3 rounded-xl bg-zinc-800/70 border border-zinc-700 text-sm">
-                    <p className="text-zinc-300">📦 Знято з біржі — дата завантаження минула. Ще актуально?</p>
+                    <p className="text-zinc-300">
+                      {cargo.order
+                        ? "🚫 Перевезення зірвалося. Опублікувати вантаж знову з новою датою?"
+                        : "📦 Знято з біржі — дата завантаження минула. Ще актуально?"}
+                    </p>
                     <form
                       className="flex flex-wrap gap-2 mt-2"
                       onSubmit={async (e) => {

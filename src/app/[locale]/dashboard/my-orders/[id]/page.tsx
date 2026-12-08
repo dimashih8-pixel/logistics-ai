@@ -6,6 +6,7 @@ import Link from "next/link";
 import { translateStatus, ORDER_STAGES, nextActions, isConfirmedStage } from "../../../../../lib/orderStatus";
 import { OrderReviews, ComplaintButton } from "../../../../../components/OrderReputation";
 import { DowntimeBlock } from "../../../../../components/DowntimeBlock";
+import { IncidentBlock } from "../../../../../components/IncidentBlock";
 import { tons } from "../../../../../lib/labels";
 
 const STAGE_SHORT: Record<string, string> = {
@@ -177,7 +178,7 @@ export default function OrderDetailsPage() {
             </div>
           )}
 
-          {!waitingCarrier && actions.length === 0 && order.status !== "COMPLETED" && (
+          {!waitingCarrier && actions.length === 0 && order.status !== "COMPLETED" && order.status !== "CANCELLED" && (
             <p className="text-zinc-400 text-sm">Наступний крок — за іншою стороною замовлення.</p>
           )}
           {order.status === "COMPLETED" && <p className="text-green-400 font-bold">✅ Замовлення успішно завершено!</p>}
@@ -227,6 +228,11 @@ export default function OrderDetailsPage() {
             )}
           </div>
         </div>
+
+        {/* Зрив перевезення / воєнні обставини */}
+        {session?.user?.id && (isConfirmedStage(order.status) || order.status === "CANCELLED") && (
+          <IncidentBlock order={order} myId={session.user.id} onChanged={loadOrder} />
+        )}
 
         {/* Простій на завантаженні / розвантаженні */}
         {isConfirmedStage(order.status) && <DowntimeBlock order={order} isCarrier={isCarrier} onChanged={loadOrder} />}

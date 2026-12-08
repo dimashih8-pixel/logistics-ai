@@ -173,3 +173,14 @@ export const resetPasswordSchema = z.object({
   token: z.string().min(20, "невірне посилання").max(200),
   password: passwordSchema,
 });
+
+export const incidentSchema = z.object({
+  reason: z.string().min(1).max(40),
+  cancel: z.boolean().optional(),
+  text: z.string().trim().min(5, "опишіть ситуацію (щонайменше 5 символів)").max(1000),
+});
+
+export const incidentRespondSchema = z.object({
+  accept: z.boolean(),
+  text: optionalText(1000),
+});

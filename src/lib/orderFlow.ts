@@ -22,7 +22,7 @@ async function arrivalDistanceKm(carrierId: string, place: { lat: number | null;
 }
 
 /** Машину звільняємо, лише якщо вона не потрібна в іншому активному замовленні */
-async function freeVehicle(tx: any, vehicleId: string, exceptOrderId: string) {
+export async function freeVehicle(tx: any, vehicleId: string, exceptOrderId: string) {
   const other = await tx.order.findFirst({
     where: { vehicleId, id: { not: exceptOrderId }, status: { in: ACTIVE as any } },
     select: { id: true },
