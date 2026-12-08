@@ -174,7 +174,7 @@ export default function CargoDetailsPage() {
                       <td className={`p-4 ${cr?.confirmedComplaints ? "text-red-400 font-bold" : "text-zinc-300"}`}>{cr?.confirmedComplaints ?? 0}</td>
                       <td className="p-4">
                         {cr?.isVerified
-                          ? <span className="text-green-400">Перевірено</span>
+                          ? <span className="text-green-400 font-bold">✅ Перевірений</span>
                           : <span className="text-zinc-500">Не перевірено</span>}
                       </td>
                       <td className="p-4 text-right">

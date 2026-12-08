@@ -363,6 +363,9 @@ function OrderChat({ orderId, enabled, closed }: { orderId: string; enabled: boo
         <p className="text-zinc-500 text-sm">🔒 Чат відкриється після підтвердження замовлення перевізником.</p>
       ) : (
         <>
+          <p className="mb-3 text-xs text-yellow-200/90 bg-yellow-500/10 border border-yellow-500/30 rounded-xl px-3 py-2">
+            ⚠️ Будьте обережні: не робіть передоплат «за пропуск», «за бронь» чи «за документи» і не надсилайте дані карток. Біржа ніколи не просить грошей у чаті.
+          </p>
           <div ref={boxRef} className="h-72 overflow-y-auto space-y-2 mb-4 pr-1">
             {messages.length === 0 && <p className="text-zinc-500 text-sm">Повідомлень ще немає.</p>}
             {messages.map((m) => (

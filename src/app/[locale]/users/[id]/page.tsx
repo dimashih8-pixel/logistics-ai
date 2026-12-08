@@ -51,7 +51,7 @@ export default function UserProfilePage() {
             <h1 className="text-3xl font-bold text-white">{user.name}</h1>
             <span className="px-2 py-1 bg-blue-600 rounded text-xs text-white">{isCarrier ? "Перевізник" : "Замовник"}</span>
             {user.isVerified ? (
-              <span className="px-2 py-1 bg-green-600/20 text-green-400 rounded text-xs">Перевірено</span>
+              <span className="px-2 py-1 bg-green-600/20 text-green-400 rounded text-xs font-bold">✅ Перевірений</span>
             ) : (
               <span className="px-2 py-1 bg-zinc-800 text-zinc-400 rounded text-xs">Документи не перевірено</span>
             )}
