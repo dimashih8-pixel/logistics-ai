@@ -29,6 +29,12 @@ export function ensureTelegramSchema() {
       await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "TelegramLink_userId_key" ON "TelegramLink"("userId")`);
       await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "TelegramLink_chatId_key" ON "TelegramLink"("chatId")`);
       await prisma.$executeRawUnsafe(`ALTER TYPE "AuthTokenType" ADD VALUE IF NOT EXISTS 'TELEGRAM_LINK'`);
+      await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "VerificationRequest" (
+        "id" TEXT NOT NULL, "userId" TEXT NOT NULL, "kind" TEXT NOT NULL, "code" TEXT NOT NULL, "legalName" TEXT NOT NULL,
+        "comment" TEXT, "status" TEXT NOT NULL DEFAULT 'pending', "adminNote" TEXT,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT "VerificationRequest_pkey" PRIMARY KEY ("id"))`);
+      await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "VerificationRequest_userId_key" ON "VerificationRequest"("userId")`);
       await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "AppSetting" ("key" TEXT NOT NULL, "value" TEXT NOT NULL, CONSTRAINT "AppSetting_pkey" PRIMARY KEY ("key"))`);
     })().catch((e) => {
       schemaReady = null; // наступного разу спробуємо знову

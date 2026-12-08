@@ -4,6 +4,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { GpsCard } from "../../../components/GpsCard";
 import { TelegramCard } from "../../../components/TelegramCard";
+import { VerificationCard } from "../../../components/VerificationCard";
 import BackgroundVideo from "../../../components/BackgroundVideo";
 
 export default function DashboardPage() {
@@ -71,6 +72,7 @@ export default function DashboardPage() {
           )}
         </div>
         <TelegramCard isCustomer={isCustomer} />
+        <VerificationCard />
         {!isCustomer && <GpsCard isOnline={isOnline} />}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

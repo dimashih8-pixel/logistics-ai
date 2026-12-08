@@ -409,6 +409,21 @@ enum AuthTokenType {
   TELEGRAM_LINK
 }
 
+// Заявка на перевірку акаунта (ФОП / ТОВ / фізособа). Схвалює адміністратор -> User.isVerified.
+// Таблиця створюється автоматично (src/lib/telegram.ts → ensureTelegramSchema).
+model VerificationRequest {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  kind       String   // FOP | COMPANY | PERSON
+  code       String   // ІПН (10 цифр) або ЄДРПОУ (8 цифр)
+  legalName  String   // ПІБ ФОП або назва компанії
+  comment    String?
+  status     String   @default("pending") // pending | approved | rejected
+  adminNote  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now())
+}
+
 // Прості налаштування сайту "ключ — значення" (напр. чат для сповіщень про помилки).
 // Таблиця створюється автоматично (src/lib/telegram.ts → ensureTelegramSchema).
 model AppSetting {

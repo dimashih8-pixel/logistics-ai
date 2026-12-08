@@ -175,6 +175,61 @@ function Complaints() {
   );
 }
 
+const KIND: Record<string, string> = { FOP: "ФОП", COMPANY: "Компанія", PERSON: "Фізособа" };
+
+// Заявки на перевірку: звірити код у реєстрі, за потреби зателефонувати, і схвалити/відхилити
+function VerificationRequests({ onChange }: { onChange: () => void }) {
+  const [items, setItems] = useState<any[] | null>(null);
+  const load = useCallback(() => api("/api/admin/verification").then(setItems).catch(() => setItems([])), []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const decide = async (id: string, action: "approve" | "reject") => {
+    const note = window.prompt(
+      action === "approve"
+        ? "Що перевірено? (напр. «ІПН збігається з реєстром ФОП, телефон підтверджено дзвінком»)"
+        : "Причина відмови (її побачить користувач)"
+    );
+    if (note === null) return;
+    try {
+      await patch("/api/admin/verification", { id, action, note });
+      await load();
+      onChange();
+    } catch (e: any) {
+      alert(e.message);
+    }
+  };
+
+  if (!items || items.length === 0) return null;
+  return (
+    <div className={`${card} p-4 border-emerald-500/40`}>
+      <p className="text-white font-bold mb-3">🛡 Заявки на перевірку: {items.length}</p>
+      <div className="space-y-3">
+        {items.map((r) => (
+          <div key={r.id} className="p-3 rounded-xl bg-zinc-800/60 text-sm">
+            <p className="text-white font-bold">
+              {r.user?.name} · {r.user?.role === "CARRIER" ? "перевізник" : "замовник"}
+              <span className="text-zinc-400 font-normal"> · {r.user?.email}{r.user?.phone ? ` · ${r.user.phone}` : ""}</span>
+            </p>
+            <p className="text-zinc-300 mt-1">
+              {KIND[r.kind] || r.kind}: <b>{r.legalName}</b> · код <b className="font-mono">{r.code}</b>
+            </p>
+            {r.comment && <p className="text-zinc-400 mt-1">💬 {r.comment}</p>}
+            <div className="flex flex-wrap gap-2 mt-2">
+              <a href={`https://www.google.com/search?q=${encodeURIComponent((r.kind === "COMPANY" ? "ЄДРПОУ " : "ФОП ") + r.code)}`} target="_blank" rel="noreferrer" className={`${btn} bg-zinc-700 text-white`}>
+                🔎 Знайти в реєстрах
+              </a>
+              <button onClick={() => decide(r.id, "approve")} className={`${btn} bg-green-600 text-white`}>✅ Схвалити</button>
+              <button onClick={() => decide(r.id, "reject")} className={`${btn} bg-red-600/80 text-white`}>Відхилити</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Users() {
   const [q, setQ] = useState("");
   const [items, setItems] = useState<any[] | null>(null);
@@ -204,6 +259,7 @@ function Users() {
 
   return (
     <div className="space-y-4">
+      <VerificationRequests onChange={load} />
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
