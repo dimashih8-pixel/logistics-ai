@@ -1,6 +1,7 @@
 import { prisma } from "./db";
 import { cityNameUk, distancesTo, geocode, geocodePlace, straightKm, tidyCity, type Point } from "./geo";
 import { telegramNewCargos } from "./telegram";
+import { archiveStaleCargos } from "./archive";
 
 /**
  * AI-диспетчер: шукає машини для вантажу і надсилає перевізникам сповіщення.
@@ -235,6 +236,7 @@ let lastTick = 0;
 export async function dispatcherTick() {
   if (Date.now() - lastTick < 60_000) return;
   lastTick = Date.now();
+  await archiveStaleCargos().catch((e) => console.error("archiveStaleCargos:", e));
   await backfillCargoCities().catch((e) => console.error("backfillCargoCities:", e));
 
   const cutoff = new Date(Date.now() - WIDEN_AFTER_MIN * 60_000);
