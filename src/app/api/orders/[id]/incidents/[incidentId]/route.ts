@@ -12,7 +12,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!parsed.success) return validationError(parsed.error);
     const { id, incidentId } = await params;
 
-    const r = await respondIncident(user.id, id, incidentId, parsed.data);
+    const r = await respondIncident(user.id, id, incidentId, { accept: Boolean(parsed.data.accept), text: parsed.data.text ?? null });
     if (!r.ok) return r.status === 404 ? notFound(r.error) : r.status === 403 ? forbidden(r.error) : conflict(r.error!);
     return NextResponse.json({ message: r.message });
   } catch (error) {

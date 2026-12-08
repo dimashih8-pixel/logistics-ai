@@ -27,7 +27,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!parsed.success) return validationError(parsed.error);
     const { id } = await params;
 
-    const r = await reportIncident(user.id, id, parsed.data);
+    const r = await reportIncident(user.id, id, { reason: String(parsed.data.reason), cancel: parsed.data.cancel, text: String(parsed.data.text) });
     if (!r.ok) return r.status === 404 ? notFound(r.error) : r.status === 403 ? forbidden(r.error) : conflict(r.error!);
     return NextResponse.json({ message: r.message, incident: r.incident });
   } catch (error) {
