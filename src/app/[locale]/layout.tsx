@@ -9,9 +9,23 @@ import { isLocale } from '../../i18n/routing';
 import { EmailVerifyBanner } from '../../components/EmailVerifyBanner';
 import Link from 'next/link';
 
+const SITE_URL = (process.env.APP_URL || "https://logistics-ai-w5md.vercel.app").replace(/\/$/, "");
+const DESCRIPTION = "Українська вантажна біржа, яка працює на водія: ШІ-диспетчер сам підбирає вантажі, а вони приходять у Telegram.";
+
 export const metadata: Metadata = {
-  title: "LOGISTICS AI",
-  description: "Українська логістична біржа",
+  metadataBase: new URL(SITE_URL),
+  title: "LOGISTICS AI — вантажна біржа",
+  description: DESCRIPTION,
+  // Картка посилання в Telegram, Viber, Facebook
+  openGraph: {
+    type: "website",
+    siteName: "LOGISTICS AI",
+    title: "LOGISTICS AI — вантажна біржа, яка працює на водія",
+    description: DESCRIPTION,
+    locale: "uk_UA",
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "LOGISTICS AI — вантажна біржа" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/og.jpg"] },
 };
 
 export default async function RootLayout(props: {
@@ -37,7 +51,10 @@ export default async function RootLayout(props: {
            <EmailVerifyBanner />
            <footer className="bg-zinc-950 border-t border-zinc-900 text-zinc-500 text-xs py-6 px-4 text-center space-x-4">
              <span>© {new Date().getFullYear()} LOGISTICS AI</span>
+             <Link href="/uk/how-it-works" className="hover:text-white underline">Як це працює</Link>
+             <Link href="/uk/terms" className="hover:text-white underline">Умови користування</Link>
              <Link href="/uk/privacy" className="hover:text-white underline">Політика конфіденційності</Link>
+             <Link href="/uk/support" className="hover:text-white underline">Підтримка</Link>
            </footer>
           </NextIntlClientProvider>
         </Providers>

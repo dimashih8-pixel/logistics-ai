@@ -33,6 +33,7 @@ export async function GET(req: Request) {
       { command: "online", description: "Я на лінії — надсилати вантажі" },
       { command: "offline", description: "Пауза — не надсилати" },
       { command: "stop", description: "Відключити бота від акаунта" },
+      { command: "help", description: "Допомога і підтримка" },
     ],
   });
   // Опис бота: показується до натискання Start і в профілі бота
