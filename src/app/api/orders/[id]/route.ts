@@ -4,24 +4,10 @@ import {
   getCurrentUser, unauthorized, forbidden, notFound, conflict, validationError, serverError,
 } from "../../../../lib/api";
 import { orderStatusSchema } from "../../../../lib/validation";
-import { TRANSITIONS, isConfirmedStage } from "../../../../lib/orderStatus";
-import { finishedWaitCharge } from "../../../../lib/downtime";
-import { straightKm } from "../../../../lib/geo";
-
-/**
- * Наскільки далеко від адреси водій відмітив прибуття — за його свіжою GPS-точкою (не старше 15 хв).
- * null — GPS вимкнено або координат адреси немає. Показується замовнику як підтвердження.
- */
-async function arrivalDistanceKm(carrierId: string, place: { lat: number | null; lng: number | null }) {
-  if (place.lat == null || place.lng == null) return null;
-  const c = await prisma.user.findUnique({
-    where: { id: carrierId },
-    select: { gpsEnabled: true, lastLat: true, lastLng: true, locationAt: true },
-  });
-  if (!c?.gpsEnabled || c.lastLat == null || c.lastLng == null || !c.locationAt) return null;
-  if (Date.now() - c.locationAt.getTime() > 15 * 60_000) return null;
-  return Math.round(straightKm({ lat: c.lastLat, lng: c.lastLng }, { lat: place.lat, lng: place.lng }) * 10) / 10;
-}
+import { isConfirmedStage } from "../../../../lib/orderStatus";
+import { changeOrderStatus } from "../../../../lib/orderFlow";
+import { notifyOrderEvent } from "../../../../lib/orderTelegram";
+import { suggestBackhaul } from "../../../../lib/driverSearch";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -95,7 +81,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   }
 }
 
-// Перехід на наступний етап (правила — у lib/orderStatus.ts)
+// Перехід на наступний етап (правила — у lib/orderStatus.ts, логіка — у lib/orderFlow.ts)
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await getCurrentUser();
@@ -104,69 +90,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const parsed = orderStatusSchema.safeParse(await req.json());
     if (!parsed.success) return validationError(parsed.error);
     const { status, note } = parsed.data;
-
     const { id } = await params;
-    const order = await prisma.order.findUnique({ where: { id } });
-    if (!order || (order.customerId !== user.id && order.carrierId !== user.id)) return notFound();
 
-    const rule = TRANSITIONS[status];
-    const side = order.carrierId === user.id ? "carrier" : "customer";
-    if (rule.by !== "any" && rule.by !== side) return forbidden("Цю дію виконує інша сторона замовлення");
-    if (!rule.from.includes(order.status)) return conflict("Неможливо змінити статус з поточного");
+    const r = await changeOrderStatus(user.id, id, status, note);
+    if (!r.ok) return r.status === 404 ? notFound() : r.status === 403 ? forbidden(r.error) : conflict(r.error!);
 
-    // Таймер простою: фіксуємо час прибуття і завершення завантаження/розвантаження
-    const now = new Date();
-    const timing: Record<string, Date | number | null> = {};
-    if (status === "ARRIVED_LOADING" || status === "ARRIVED_UNLOADING") {
-      const cargo = await prisma.cargo.findUnique({
-        where: { id: order.cargoId },
-        select: { fromLat: true, fromLng: true, toLat: true, toLng: true },
-      });
-      if (status === "ARRIVED_LOADING") {
-        timing.loadingArrivedAt = now;
-        timing.loadingArrivalKm = await arrivalDistanceKm(order.carrierId, { lat: cargo?.fromLat ?? null, lng: cargo?.fromLng ?? null });
-      } else {
-        timing.unloadingArrivedAt = now;
-        timing.unloadingArrivalKm = await arrivalDistanceKm(order.carrierId, { lat: cargo?.toLat ?? null, lng: cargo?.toLng ?? null });
-      }
-    }
-    if (status === "LOADED" && order.loadingArrivedAt && !order.loadingDoneAt) timing.loadingDoneAt = now;
-    // Замовник підтвердив отримання — розвантаження точно закінчено, якщо водій не відмітив раніше
-    if (status === "DELIVERED" && order.unloadingArrivedAt && !order.unloadingDoneAt) timing.unloadingDoneAt = now;
-    const waitCharge = finishedWaitCharge({ ...order, ...(timing as any) });
-
-    const updated = await prisma.$transaction(async (tx) => {
-      // Умова по старому статусу — щоб два однакові кліки не провели перехід двічі
-      const res = await tx.order.updateMany({
-        where: { id, status: order.status },
-        data: { status, completedAt: status === "COMPLETED" ? now : undefined, ...timing, waitCharge },
-      });
-      if (res.count === 0) return null;
-
-      await tx.orderEvent.create({ data: { orderId: id, status, actorId: user.id, note } });
-      // Статус вантажу тримаємо в синхроні із замовленням
-      await tx.cargo.update({ where: { id: order.cargoId }, data: { status } });
-
-      // Машина звільняється, коли замовник підтвердив отримання
-      if (status === "DELIVERED") {
-        let vehicleId = order.vehicleId;
-        if (!vehicleId) {
-          // Старі замовлення, створені до появи поля vehicleId
-          const accepted = await tx.offer.findFirst({
-            where: { cargoId: order.cargoId, status: "accepted" },
-            select: { vehicleId: true },
-          });
-          vehicleId = accepted?.vehicleId ?? null;
-        }
-        if (vehicleId) {
-          await tx.vehicle.update({ where: { id: vehicleId }, data: { isAvailable: true } });
-        }
-      }
-      return tx.order.findUnique({ where: { id } });
-    });
-
-    if (!updated) return conflict("Статус вже змінено, оновіть сторінку");
-    return NextResponse.json({ message: "Статус оновлено", order: updated });
+    // Іншій стороні — в Telegram, з кнопкою наступного кроку
+    await notifyOrderEvent(id, status, user.id);
+    if (r.backhaul) await suggestBackhaul(id);
+    return NextResponse.json({ message: r.message, order: r.order });
   } catch (error) {
     return serverError("Помилка оновлення статусу:", error);
   }

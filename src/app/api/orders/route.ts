@@ -58,8 +58,11 @@ export async function POST(req: Request) {
       // Перевізнику — одразу в Telegram, щоб він не пропустив
       await notifyUser(
         offer.carrierId,
-        `🎉 <b>Вас обрали перевізником!</b>\nЦіна: <b>${offer.price.toLocaleString("uk-UA")} грн</b>\nПідтвердіть замовлення на сайті, поки його не віддали іншому.`,
-        [[{ text: "Підтвердити замовлення", url: `${appUrl()}/uk/dashboard/my-orders` }]]
+        `🎉 <b>Вас обрали перевізником!</b>\nЦіна: <b>${offer.price.toLocaleString("uk-UA")} грн</b>\nПідтвердіть замовлення, поки його не віддали іншому.`,
+        [
+          [{ text: "✅ Підтвердити замовлення", callback_data: `o:${order.id}:ACCEPT` }],
+          [{ text: "🔗 Деталі на сайті", url: `${appUrl()}/uk/dashboard/my-orders/${order.id}` }],
+        ]
       ).catch((e) => console.error("Telegram перевізнику:", e));
 
       return NextResponse.json(

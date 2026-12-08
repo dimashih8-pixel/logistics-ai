@@ -7,6 +7,10 @@ import { appUrl, ensureTelegramSchema, esc, sendMessage, tg } from "./telegram";
 import { aiConfigured, parseDriverRequest, AiError } from "./ai";
 import { driverSearch } from "./driverSearch";
 import { setAlertsChat } from "./alerts";
+import { changeOrderStatus, markUnloaded, respondOrder } from "./orderFlow";
+import { notifyOrderEvent } from "./orderTelegram";
+import { suggestBackhaul } from "./driverSearch";
+import { translateStatus } from "./orderStatus";
 
 let cachedUsername: string | null = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, "") || null;
 export async function botUsername() {
@@ -207,6 +211,7 @@ async function handleCallback(q: any) {
   const answer = (text: string, alert = false) => tg("answerCallbackQuery", { callback_query_id: q.id, text, show_alert: alert });
   const data: string = q.data || "";
 
+  if (data.startsWith("o:")) return handleOrderButton(q, chatId, data, answer);
   if (!data.startsWith("t:")) return answer("Кнопка застаріла");
   const [, cargoId, vehicleId] = data.split(":");
 
@@ -232,4 +237,37 @@ async function handleCallback(q: any) {
       reply_markup: { inline_keyboard: [[{ text: "✅ Пропозицію надіслано — чекаємо замовника", url: `${appUrl()}/uk/dashboard/my-offers` }]] },
     });
   }
+}
+
+/** Кнопки етапів рейсу: o:<orderId>:<ACCEPT | UNLOADED | новий статус> */
+async function handleOrderButton(q: any, chatId: string, data: string, answer: (t: string, alert?: boolean) => Promise<any>) {
+  const [, orderId, action] = data.split(":");
+  const u = await userByChat(chatId);
+  if (!u || u.isBlocked) return answer("Чат не підключено до акаунта", true);
+
+  let r;
+  let label: string;
+  if (action === "ACCEPT") {
+    r = await respondOrder(u.id, orderId, true);
+    label = "Замовлення підтверджено";
+  } else if (action === "UNLOADED") {
+    r = await markUnloaded(u.id, orderId);
+    label = "Розвантажено";
+  } else {
+    r = await changeOrderStatus(u.id, orderId, action);
+    label = translateStatus(action);
+  }
+  if (!r.ok) return answer(r.error || "Не вдалося", true);
+
+  await answer(`✓ ${label}`);
+  // Кнопки в цьому повідомленні більше не потрібні — показуємо, що натиснуто
+  if (q.message) {
+    await tg("editMessageReplyMarkup", {
+      chat_id: chatId,
+      message_id: q.message.message_id,
+      reply_markup: { inline_keyboard: [[{ text: `✓ ${label}`, url: `${appUrl()}/uk/dashboard/my-orders/${orderId}` }]] },
+    });
+  }
+  await notifyOrderEvent(orderId, action === "ACCEPT" ? "CONFIRMED" : action, u.id);
+  if (action === "UNLOADED" || r.backhaul) await suggestBackhaul(orderId);
 }

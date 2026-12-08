@@ -81,8 +81,44 @@ export async function driverSearch(carrierId: string, chatId: string, req: Drive
   let dest: Point | null = null;
   if (req.toCity) dest = await geocode(req.toCity);
 
-  // 4. Дати: від дня, коли вільний (або сьогодні), ± 1 день
-  const day = req.date ? new Date(`${req.date}T00:00:00+02:00`) : new Date(new Date().toDateString());
+  // 4. Пошук
+  const { found, radius } = await findCargosNear({ carrierId, vehicle, from, date: req.date, dest, minPrice: req.minPrice });
+
+  // 5. Відповідь
+  const summary = [
+    created ? `➕ Додав вашу машину: ${esc(bodyTypeLabel(vehicle.type))}, ${tons(vehicle.capacityKg)}.` : `🚚 ${esc(bodyTypeLabel(vehicle.type))}, ${tons(vehicle.capacityKg)}`,
+    `📍 ${esc(req.city || vehicle.currentCity || "ваше місце")}${req.toCity ? ` → ${esc(req.toCity)}` : ""}${req.date ? ` · з ${new Date(req.date).toLocaleDateString("uk-UA", { day: "2-digit", month: "2-digit" })}` : ""}`,
+    req.toCity && !dest ? `⚠️ Не знайшов на карті «${esc(req.toCity)}» — шукаю в усіх напрямках.` : "",
+  ].filter(Boolean).join("\n");
+
+  if (found.length === 0) {
+    await sendMessage(
+      chatId,
+      `${summary}\n\n😕 Зараз підходящих вантажів у радіусі ${RADII[RADII.length - 1]} км немає.\n🟢 Ви на лінії — щойно з'явиться вантаж поруч, одразу надішлю сюди.`
+    );
+    return;
+  }
+
+  await sendMessage(chatId, `${summary}\n\n🔎 Знайшов вантажів: ${found.length} (до ${radius} км від вас). Тисніть «Взяти» під потрібним:`);
+
+  await deliverCargos(carrierId, vehicle.id, found, radius);
+}
+
+type Vehicle = { id: string; type: string; capacityKg: number };
+type Found = { id: string; km: number }[];
+
+/** Вантажі поруч із точкою під машину: радіус 50 → 150 → 300 км, до 5 штук */
+export async function findCargosNear(opts: {
+  carrierId: string;
+  vehicle: Vehicle;
+  from: Point;
+  date?: string;
+  dest?: Point | null;
+  minPrice?: number;
+}): Promise<{ found: (Found[number] & { priceOffered: number | null })[]; radius: number }> {
+  const { carrierId, vehicle, from, date, dest, minPrice } = opts;
+  // Дати: від дня, коли вільний (або сьогодні), ± 1 день
+  const day = date ? new Date(`${date}T00:00:00+02:00`) : new Date(new Date().toDateString());
   const dateFrom = new Date(day.getTime() - 24 * 3600_000);
   const dateTo = new Date(day.getTime() + 2 * 24 * 3600_000);
 
@@ -92,9 +128,9 @@ export async function driverSearch(carrierId: string, chatId: string, req: Drive
       customerId: { not: carrierId },
       weightKg: { lte: vehicle.capacityKg },
       ...(vehicle.type === "OTHER" ? {} : { bodyType: { in: [vehicle.type, "OTHER"] as any } }),
-      loadingDate: req.date ? { gte: dateFrom, lt: dateTo } : { gte: dateFrom },
+      loadingDate: date ? { gte: dateFrom, lt: dateTo } : { gte: dateFrom },
       fromLat: { not: null },
-      ...(req.minPrice ? { priceOffered: { gte: req.minPrice } } : {}),
+      ...(minPrice ? { priceOffered: { gte: minPrice } } : {}),
     },
     select: { id: true, fromLat: true, fromLng: true, toLat: true, toLng: true, priceOffered: true, distanceKm: true },
     take: 500,
@@ -114,26 +150,11 @@ export async function driverSearch(carrierId: string, chatId: string, req: Drive
   // Ближчі вище; при рівній відстані (±10 км) — дорожчі за км
   const perKm = (c: (typeof found)[number]) => (c.priceOffered && c.distanceKm ? c.priceOffered / c.distanceKm : 0);
   found.sort((a, b) => (Math.abs(a.km - b.km) > 10 ? a.km - b.km : perKm(b) - perKm(a)));
-  found = found.slice(0, MAX_RESULTS);
+  return { found: found.slice(0, MAX_RESULTS), radius };
+}
 
-  // 5. Відповідь
-  const summary = [
-    created ? `➕ Додав вашу машину: ${esc(bodyTypeLabel(vehicle.type))}, ${tons(vehicle.capacityKg)}.` : `🚚 ${esc(bodyTypeLabel(vehicle.type))}, ${tons(vehicle.capacityKg)}`,
-    `📍 ${esc(req.city || vehicle.currentCity || "ваше місце")}${req.toCity ? ` → ${esc(req.toCity)}` : ""}${req.date ? ` · з ${new Date(req.date).toLocaleDateString("uk-UA", { day: "2-digit", month: "2-digit" })}` : ""}`,
-    req.toCity && !dest ? `⚠️ Не знайшов на карті «${esc(req.toCity)}» — шукаю в усіх напрямках.` : "",
-  ].filter(Boolean).join("\n");
-
-  if (found.length === 0) {
-    await sendMessage(
-      chatId,
-      `${summary}\n\n😕 Зараз підходящих вантажів у радіусі ${RADII[RADII.length - 1]} км немає.\n🟢 Ви на лінії — щойно з'явиться вантаж поруч, одразу надішлю сюди.`
-    );
-    return;
-  }
-
-  await sendMessage(chatId, `${summary}\n\n🔎 Знайшов вантажів: ${found.length} (до ${radius} км від вас). Тисніть «Взяти» під потрібним:`);
-
-  // Записуємо як сповіщення (видно і на сайті, і диспетчер не надішле їх вдруге)
+/** Записуємо як сповіщення (видно і на сайті, диспетчер не надішле вдруге) і шлемо в Telegram з кнопкою «Взяти» */
+async function deliverCargos(carrierId: string, vehicleId: string, found: Found, radius: number) {
   const already = new Set(
     (await prisma.cargoNotification.findMany({
       where: { carrierId, cargoId: { in: found.map((c) => c.id) } },
@@ -146,7 +167,7 @@ export async function driverSearch(carrierId: string, chatId: string, req: Drive
       data: fresh.map((c) => ({
         cargoId: c.id,
         carrierId,
-        vehicleId: vehicle!.id,
+        vehicleId,
         distanceKm: Math.round(c.km),
         distanceIsRoad: false,
         radiusKm: radius,
@@ -156,5 +177,46 @@ export async function driverSearch(carrierId: string, chatId: string, req: Drive
       })),
     });
   }
-  await telegramNewCargos(found.map((c) => ({ cargoId: c.id, carrierId, vehicleId: vehicle!.id, distanceKm: c.km })));
+  await telegramNewCargos(found.map((c) => ({ cargoId: c.id, carrierId, vehicleId, distanceKm: c.km })));
 }
+
+/**
+ * Зворотне завантаження: водій розвантажився — одразу пропонуємо вантажі звідти.
+ * Нічого не шле, якщо Telegram не підключено.
+ */
+export async function suggestBackhaul(orderId: string) {
+  try {
+    const o = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: { carrierId: true, vehicleId: true, cargo: { select: { toCity: true, toLat: true, toLng: true } } },
+    });
+    if (!o?.vehicleId || o.cargo.toLat == null) return;
+    const link = await prisma.telegramLink.findUnique({ where: { userId: o.carrierId } });
+    if (!link) return;
+    const vehicle = await prisma.vehicle.findUnique({ where: { id: o.vehicleId }, select: { id: true, type: true, capacityKg: true } });
+    if (!vehicle) return;
+
+    const { found, radius } = await findCargosNear({
+      carrierId: o.carrierId,
+      vehicle,
+      from: { lat: o.cargo.toLat, lng: o.cargo.toLng! },
+      // Найближчі дні: сьогодні ± 1 і завтра
+      date: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" }),
+    });
+    if (!found.length) {
+      await sendMessage(
+        link.chatId,
+        `🔁 <b>Зворотне завантаження</b>
+Біля ${esc(o.cargo.toCity)} зараз підходящих вантажів немає. Ви онлайн — щойно з'явиться, надішлю.
+Або напишіть, куди хочете їхати далі, наприклад: <i>вільний завтра, в бік Києва</i>`
+      );
+      return;
+    }
+    await sendMessage(link.chatId, `🔁 <b>Зворотне завантаження</b>
+Вантажі біля ${esc(o.cargo.toCity)} (до ${radius} км) — щоб не їхати порожнім:`);
+    await deliverCargos(o.carrierId, vehicle.id, found, radius);
+  } catch (e) {
+    console.error("Зворотне завантаження:", e);
+  }
+}
+
