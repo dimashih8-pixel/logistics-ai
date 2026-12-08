@@ -23,7 +23,14 @@ const HELP = [
   "/online — я на лінії, надсилати вантажі",
   "/offline — пауза, не надсилати",
   "/stop — відключити бота від акаунта",
+  "/help — допомога і підтримка",
 ].join("\n");
+
+const SUPPORT_EMAIL = "dimashih8@gmail.com";
+const helpButtons = () => [
+  [{ text: "📖 Як це працює", url: `${appUrl()}/uk/how-it-works` }],
+  [{ text: "✉️ Написати в підтримку", url: `${appUrl()}/uk/support` }],
+];
 
 async function userByChat(chatId: string) {
   const link = await prisma.telegramLink.findUnique({ where: { chatId } });
@@ -74,6 +81,16 @@ export async function handleUpdate(update: any) {
       u.role === "CARRIER"
         ? `✅ Готово, <b>${esc(u.name)}</b>! Сюди приходитимуть підібрані для вас вантажі — їх можна брати однією кнопкою.\n\n${HELP}`
         : `✅ Готово, <b>${esc(u.name)}</b>! Сюди приходитимуть пропозиції перевізників на ваші вантажі.\n\n/stop — відключити бота`
+    );
+    return;
+  }
+
+  if (text === "/help") {
+    const u0 = await userByChat(chatId);
+    await sendMessage(
+      chatId,
+      `${u0 ? HELP : "Щоб користуватися ботом, зареєструйтесь на сайті й натисніть «Підключити Telegram» у кабінеті."}\n\n❓ Щось не працює? Напишіть нам: ${SUPPORT_EMAIL} — опишіть, що сталося, і ваш email на сайті.`,
+      helpButtons()
     );
     return;
   }

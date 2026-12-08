@@ -74,7 +74,7 @@ export default function RegisterPage() {
           <label className="flex items-start gap-2 text-sm text-gray-300 cursor-pointer">
             <input type="checkbox" required checked={privacyAccepted} onChange={(e) => setPrivacyAccepted(e.target.checked)} className="mt-1 w-4 h-4 accent-blue-600" />
             <span>
-              Я погоджуюся з <Link href="/uk/privacy" target="_blank" className="text-blue-400 underline">Політикою конфіденційності</Link> і на обробку моїх персональних даних.
+              Я погоджуюся з <Link href="/uk/terms" target="_blank" className="text-blue-400 underline">Умовами користування</Link>, <Link href="/uk/privacy" target="_blank" className="text-blue-400 underline">Політикою конфіденційності</Link> і на обробку моїх персональних даних.
             </span>
           </label>
           
