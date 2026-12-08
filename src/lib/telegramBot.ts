@@ -6,6 +6,7 @@ import { findCargosForCarrier } from "./matching";
 import { appUrl, ensureTelegramSchema, esc, sendMessage, tg } from "./telegram";
 import { aiConfigured, parseDriverRequest, AiError } from "./ai";
 import { driverSearch } from "./driverSearch";
+import { setAlertsChat } from "./alerts";
 
 let cachedUsername: string | null = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, "") || null;
 export async function botUsername() {
@@ -82,6 +83,33 @@ export async function handleUpdate(update: any) {
         ? `✅ Готово, <b>${esc(u.name)}</b>! Сюди приходитимуть підібрані для вас вантажі — їх можна брати однією кнопкою.\n\n${HELP}`
         : `✅ Готово, <b>${esc(u.name)}</b>! Сюди приходитимуть пропозиції перевізників на ваші вантажі.\n\n/stop — відключити бота`
     );
+    return;
+  }
+
+  // Власник вмикає сюди сповіщення про помилки сайту: /alerts <TELEGRAM_WEBHOOK_SECRET>
+  if (text.startsWith("/alerts")) {
+    const arg = text.split(/\s+/)[1] || "";
+    const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    if (!secret || (arg !== secret && arg !== "off")) {
+      await sendMessage(chatId, "Невідома команда. /help — допомога.");
+      return;
+    }
+    if (arg === "off") {
+      const u0 = await userByChat(chatId);
+      if (!u0 || u0.role !== "ADMIN") {
+        // Вимкнути може лише той самий чат, що увімкнув, або адмін
+        const { getAlertsChat } = await import("./alerts");
+        if ((await getAlertsChat()) !== chatId) {
+          await sendMessage(chatId, "Невідома команда. /help — допомога.");
+          return;
+        }
+      }
+      await setAlertsChat(null);
+      await sendMessage(chatId, "🔕 Сповіщення про помилки вимкнено.");
+      return;
+    }
+    await setAlertsChat(chatId);
+    await sendMessage(chatId, "🚨 Готово! Сюди приходитимуть повідомлення, якщо на сайті чи в боті станеться помилка.\nВимкнути: /alerts off");
     return;
   }
 
