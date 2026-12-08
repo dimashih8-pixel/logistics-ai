@@ -23,7 +23,7 @@ export async function GET(req: Request) {
       const cargos = await prisma.cargo.findMany({
         where: { customerId: user.id },
         orderBy: { createdAt: "desc" },
-        include: { customer: { select: { name: true } }, order: { select: { id: true } } },
+        include: { customer: { select: { name: true } }, order: { select: { id: true, status: true } } },
       });
       return NextResponse.json(cargos);
     }

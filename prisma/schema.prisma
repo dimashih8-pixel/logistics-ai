@@ -453,3 +453,27 @@ model AuthToken {
 
   @@index([userId, type])
 }
+
+// Зрив перевезення / воєнні обставини (форс-мажор) у межах замовлення. Правила — src/lib/incidents.ts.
+// Таблиця створюється автоматично (src/lib/incidentFlow.ts → ensureIncidentSchema).
+model OrderIncident {
+  id             String    @id @default(cuid())
+  orderId        String
+  reporterId     String
+  reason         String    // OVERLOAD, LOADING_REFUSED, NO_SHOW, CARRIER_CANCEL, AIR_ALERT, ...
+  kind           String    // DISRUPTION | FORCE_MAJEURE
+  cancelsOrder   Boolean   @default(false)
+  guiltyUserId   String?   // хто винен (лише для зриву)
+  penaltyPercent Int       @default(0)
+  penaltyAmount  Int       @default(0)   // компенсація, грн — сторони розраховуються напряму
+  waitAmount     Int       @default(0)   // простій до скасування, грн
+  text           String
+  status         String    @default("pending") // pending | accepted | disputed
+  responseText   String?
+  respondedAt    DateTime?
+  complaintId    String?   // скарга для адміністрації, якщо оскаржено
+  createdAt      DateTime  @default(now())
+
+  @@index([orderId])
+  @@index([guiltyUserId, status])
+}

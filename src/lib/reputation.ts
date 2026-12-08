@@ -1,4 +1,5 @@
 import { prisma } from "./db";
+import { guiltyCounts } from "./incidentFlow";
 
 /**
  * Репутація — лише з реальних даних платформи:
@@ -39,7 +40,8 @@ export async function reliabilityFor(userIds: string[]): Promise<Map<string, Rel
 
   const [completed, cancelled, arrivals, complaints] = await Promise.all([
     prisma.order.groupBy({ by: ["carrierId"], where: { carrierId: { in: ids }, status: "COMPLETED" }, _count: { _all: true } }),
-    prisma.order.groupBy({ by: ["carrierId"], where: { carrierId: { in: ids }, status: "CANCELLED" }, _count: { _all: true } }),
+    // «Скасовано» — лише зриви з вини перевізника (форс-мажор і зриви з вини замовника не рахуються)
+    guiltyCounts(ids).catch(() => new Map<string, number>()),
     prisma.orderEvent.findMany({
       where: { status: "ARRIVED_LOADING", order: { carrierId: { in: ids } } },
       select: { createdAt: true, order: { select: { carrierId: true, cargo: { select: { loadingDate: true } } } } },
@@ -52,7 +54,7 @@ export async function reliabilityFor(userIds: string[]): Promise<Map<string, Rel
   ]);
 
   for (const c of completed) result.get(c.carrierId)!.completedOrders = c._count._all;
-  for (const c of cancelled) result.get(c.carrierId)!.cancelledOrders = c._count._all;
+  for (const [id, n] of cancelled) result.get(id)!.cancelledOrders = n;
   for (const c of complaints) result.get(c.targetUserId)!.confirmedComplaints = c._count._all;
   for (const a of arrivals) {
     // Дата завантаження зберігається як день; запізнення — якщо прибув після кінця цього дня

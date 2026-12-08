@@ -32,7 +32,7 @@ export default function UserProfilePage() {
   const tiles = isCarrier
     ? [
         ["Завершено перевезень", s.completedOrders],
-        ["Скасовано", s.cancelledOrders],
+        ["Зривів з його вини", s.cancelledOrders],
         ["Запізнень", s.lateOrders],
         ["Підтверджених скарг", s.confirmedComplaints],
       ]
