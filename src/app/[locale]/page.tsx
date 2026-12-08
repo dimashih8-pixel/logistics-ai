@@ -4,6 +4,7 @@ import Link from "next/link";
 import BackgroundVideo from "../../components/BackgroundVideo";
 import { bodyTypeLabel, tons } from "../../lib/labels";
 import { useSession } from "next-auth/react";
+import { RiskBadge } from "../../components/RiskBadge";
 
 export default function Home() {
   const { data: session } = useSession();
@@ -64,7 +65,7 @@ export default function Home() {
               {cargos.slice(0, 5).map((cargo) => (
                 <div key={cargo.id} className="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 md:p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 hover:border-zinc-600 transition-all">
                   <div>
-                    <h3 className="text-lg md:text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity}</h3>
+                    <h3 className="text-lg md:text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity} <RiskBadge on={cargo.riskZone} /></h3>
                     <p className="text-sm md:text-base text-zinc-400">{cargo.title}</p>
                     <p className="text-sm text-zinc-500 mt-1">⚖️ {tons(cargo.weightKg)} | 🚚 {bodyTypeLabel(cargo.bodyType)}</p>
                   </div>

@@ -472,8 +472,33 @@ model OrderIncident {
   responseText   String?
   respondedAt    DateTime?
   complaintId    String?   // скарга для адміністрації, якщо оскаржено
+  alertConfirmed Boolean?  // перевірка тривоги через alerts.in.ua: true / false / null — не перевірялось
+  alertCheck     String?   // що саме знайшла перевірка (області, час)
   createdAt      DateTime  @default(now())
 
   @@index([orderId])
   @@index([guiltyUserId, status])
+}
+
+// Фото і документи-підтвердження до заявки про зрив / форс-мажор (зберігаються в базі, стиснені).
+// Таблиця створюється автоматично (src/lib/incidentFlow.ts → ensureIncidentSchema).
+model IncidentFile {
+  id          String   @id @default(cuid())
+  incidentId  String
+  orderId     String
+  uploaderId  String
+  name        String
+  mime        String   // image/jpeg | image/png | image/webp | application/pdf
+  size        Int
+  data        Bytes
+  createdAt   DateTime @default(now())
+
+  @@index([incidentId])
+}
+
+// Позначка «Зона ризику» на вантажі (маршрут через зону бойових дій). Окрема таблиця — таблицю Cargo не змінюємо.
+// Таблиця створюється автоматично (src/lib/cargoRisk.ts → ensureCargoRiskSchema).
+model CargoRisk {
+  cargoId   String   @id
+  createdAt DateTime @default(now())
 }

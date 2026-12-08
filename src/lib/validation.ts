@@ -64,6 +64,7 @@ export const cargoCreateSchema = z
     loadingDate: z.coerce.date({ invalid_type_error: "невірна дата" }),
     notes: optionalText(2000),
     contactPhone: z.string().trim().min(5, "вкажіть телефон").max(30),
+    riskZone: z.boolean().optional(),
   })
   .refine((d) => d.tempMin === undefined || d.tempMax === undefined || d.tempMin <= d.tempMax, {
     message: "мінімальна температура більша за максимальну",

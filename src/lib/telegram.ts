@@ -7,6 +7,7 @@
 
 import { prisma } from "./db";
 import { bodyTypeLabel } from "./labels";
+import { riskSet } from "./cargoRisk";
 
 export const telegramConfigured = () => Boolean(process.env.TELEGRAM_BOT_TOKEN);
 
@@ -124,6 +125,7 @@ export async function telegramNewCargos(
         },
       }),
     ]);
+    const risky = await riskSet(cargos.map((c) => c.id));
     const isBlocked = new Set(blocked.map((b) => b.id));
     const chatOf = new Map(links.filter((l) => !isBlocked.has(l.userId)).map((l) => [l.userId, l.chatId]));
     const cargoOf = new Map(cargos.map((c) => [c.id, c]));
@@ -140,6 +142,7 @@ export async function telegramNewCargos(
           `⚖️ ${(c.weightKg / 1000).toLocaleString("uk-UA")} т · ${esc(bodyTypeLabel(c.bodyType))}${c.pallets ? ` · ${c.pallets} пал.` : ""}`,
           `📅 Завантаження ${dateUa(c.loadingDate)}`,
           `💰 <b>${money(c.priceOffered)}</b>`,
+          risky.has(c.id) ? `⚠️ <b>Зона ризику</b> — маршрут через зону бойових дій` : "",
           it.distanceKm != null ? `📍 До завантаження ≈ ${Math.round(it.distanceKm)} км` : "",
         ].filter(Boolean);
         const buttons: Button[][] = [];

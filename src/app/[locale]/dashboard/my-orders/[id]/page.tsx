@@ -8,6 +8,7 @@ import { OrderReviews, ComplaintButton } from "../../../../../components/OrderRe
 import { DowntimeBlock } from "../../../../../components/DowntimeBlock";
 import { IncidentBlock } from "../../../../../components/IncidentBlock";
 import { tons } from "../../../../../lib/labels";
+import { RiskBadge } from "../../../../../components/RiskBadge";
 
 const STAGE_SHORT: Record<string, string> = {
   PUBLISHED: "Опубліковано",
@@ -188,7 +189,7 @@ export default function OrderDetailsPage() {
           {/* Вантаж */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-2">
             <h2 className="text-xl font-bold text-blue-400 mb-2">Вантаж</h2>
-            <p className="text-white"><span className="text-zinc-400">Маршрут:</span> {c.fromCity} → {c.toCity}</p>
+            <p className="text-white"><span className="text-zinc-400">Маршрут:</span> {c.fromCity} → {c.toCity} <RiskBadge on={c.riskZone} /></p>
             {c.fromAddress && <p className="text-white"><span className="text-zinc-400">Завантаження:</span> {c.fromAddress}</p>}
             {c.toAddress && <p className="text-white"><span className="text-zinc-400">Розвантаження:</span> {c.toAddress}</p>}
             <p className="text-white"><span className="text-zinc-400">Опис:</span> {c.title}</p>

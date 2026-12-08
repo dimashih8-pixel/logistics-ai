@@ -3,6 +3,7 @@ import { prisma } from "../../../../../lib/db";
 import { getCurrentUser, unauthorized, forbidden, notFound, conflict, badRequest, serverError } from "../../../../../lib/api";
 import { dispatchCargo } from "../../../../../lib/matching";
 import { kyivDayStart } from "../../../../../lib/archive";
+import { riskSet, setCargoRisk } from "../../../../../lib/cargoRisk";
 
 // Повернути вантаж з архіву на біржу з новою датою завантаження
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -28,6 +29,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         dispatchRadiusKm: _r, dispatchedAt: _d, loadingDate: _l, ...rest
       } = cargo;
       const copy = await prisma.cargo.create({ data: { ...rest, loadingDate: date, status: "PUBLISHED" } });
+      if ((await riskSet([id])).has(id)) await setCargoRisk(copy.id, true).catch(() => {});
       const result = await dispatchCargo(copy.id).catch(() => ({ notified: 0 }));
       return NextResponse.json({ message: "Вантаж знову на біржі", cargoId: copy.id, notified: result.notified });
     }

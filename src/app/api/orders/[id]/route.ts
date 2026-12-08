@@ -8,6 +8,7 @@ import { isConfirmedStage } from "../../../../lib/orderStatus";
 import { changeOrderStatus } from "../../../../lib/orderFlow";
 import { notifyOrderEvent } from "../../../../lib/orderTelegram";
 import { suggestBackhaul } from "../../../../lib/driverSearch";
+import { riskSet } from "../../../../lib/cargoRisk";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -67,12 +68,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     // Контакти відкриваються лише після підтвердження перевізником
     const open = isConfirmedStage(order.status);
+    const riskZone = (await riskSet([order.cargoId])).has(order.cargoId);
     return NextResponse.json({
       ...order,
       vehicle,
       tracking,
       contactsOpen: open,
-      cargo: { ...order.cargo, contactPhone: open ? order.cargo.contactPhone : null },
+      cargo: { ...order.cargo, riskZone, contactPhone: open ? order.cargo.contactPhone : null },
       customer: { name: order.customer.name, phone: open ? order.customer.phone : null },
       carrier: { name: order.carrier.name, phone: open ? order.carrier.phone : null },
     });

@@ -6,6 +6,45 @@ import {
   availableReasons, effectivePercent, penaltyFromPercent,
 } from "../lib/incidents";
 
+/** Фото стискаємо в браузері (до 1600 px, JPEG) — щоб швидко вантажилось з мобільного інтернету */
+async function prepareFile(file: File): Promise<File> {
+  if (file.type === "application/pdf" || !file.type.startsWith("image/")) return file;
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = url;
+    });
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+    URL.revokeObjectURL(url);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.75));
+    if (!blob) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file; // не вдалося стиснути — надсилаємо як є, сервер перевірить
+  }
+}
+
+/** Завантажити файли до заявки; повертає текст першої помилки або "" */
+async function uploadFiles(orderId: string, incidentId: string, files: File[]) {
+  for (const f of files) {
+    const fd = new FormData();
+    fd.append("file", await prepareFile(f));
+    const res = await fetch(`/api/orders/${orderId}/incidents/${incidentId}/files`, { method: "POST", body: fd }).catch(() => null);
+    if (!res || !res.ok) {
+      const d = res ? await res.json().catch(() => ({})) : {};
+      return `${f.name}: ${d.error || "не вдалося завантажити"}`;
+    }
+  }
+  return "";
+}
+
 /**
  * Зрив перевезення і воєнні обставини (форс-мажор) у замовленні:
  * кнопка «Проблема з перевезенням», список заявок, відповідь іншої сторони.
@@ -26,6 +65,7 @@ export function IncidentBlock({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [replyText, setReplyText] = useState<Record<string, string>>({});
+  const [files, setFiles] = useState<File[]>([]);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/orders/${order.id}/incidents`).catch(() => null);
@@ -63,14 +103,29 @@ export function IncidentBlock({
       body: JSON.stringify({ reason, cancel, text }),
     });
     const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setBusy(false);
+      return alert(data.error || "Помилка");
+    }
+    const uploadError = files.length && data.incident?.id ? await uploadFiles(order.id, data.incident.id, files) : "";
     setBusy(false);
-    if (!res.ok) return alert(data.error || "Помилка");
+    if (uploadError) alert(`Заявку надіслано, але файл не додано — ${uploadError}`);
     setOpen(false);
     setReason("");
     setCancel(false);
     setText("");
+    setFiles([]);
     await load();
     onChanged();
+  };
+
+  const addFiles = async (incId: string, list: FileList | null) => {
+    if (!list?.length) return;
+    setBusy(true);
+    const err = await uploadFiles(order.id, incId, Array.from(list));
+    setBusy(false);
+    if (err) alert(err);
+    await load();
   };
 
   const respond = async (incId: string, accept: boolean) => {
@@ -172,8 +227,18 @@ export function IncidentBlock({
             placeholder="Опишіть, що сталося: де, коли, що підтверджує (фото, скрін тривоги, акт, довідка)…"
             className="w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none"
           />
+          <label className="block text-sm text-zinc-300">
+            📎 Фото чи документи (скрін тривоги, фото, акт, довідка) — до 5 файлів:
+            <input
+              type="file"
+              multiple
+              accept="image/*,application/pdf"
+              onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, 5))}
+              className="block mt-1 text-zinc-400 text-sm file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-zinc-700 file:text-white"
+            />
+          </label>
           <p className="text-xs text-zinc-500">
-            Повідомляйте протягом 2 годин. Фото, акти і довідки збережіть — адміністрація може їх запросити.
+            Повідомляйте протягом 2 годин. Оригінали фото, актів і довідок теж збережіть.
             Правила — в <Link href="/uk/terms" className="text-blue-400 hover:underline">Умовах користування</Link>.
           </p>
           <div className="flex gap-2">
@@ -218,7 +283,37 @@ export function IncidentBlock({
                 <p className="text-zinc-400">
                   Статус: {overdue ? "Погоджено (без відповіді понад 48 год)" : INCIDENT_STATUS_LABELS[i.status] ?? i.status}
                 </p>
+                {i.alertCheck && (
+                  <p className={i.alertConfirmed ? "text-green-400" : "text-zinc-400"}>
+                    {i.alertConfirmed ? "✅ Тривогу підтверджено (alerts.in.ua): " : "❔ "}
+                    {i.alertCheck}
+                  </p>
+                )}
                 {i.responseText && <p className="text-zinc-300">Відповідь: {i.responseText}</p>}
+
+                {/* Підтвердження: фото і документи */}
+                {i.files?.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {i.files.map((f: any) =>
+                      f.mime.startsWith("image/") ? (
+                        <a key={f.id} href={`/api/incident-files/${f.id}`} target="_blank" rel="noopener noreferrer" title={`${f.name} · ${who(f.uploaderId)}`}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={`/api/incident-files/${f.id}`} alt={f.name} className="w-20 h-20 object-cover rounded-lg border border-zinc-700" />
+                        </a>
+                      ) : (
+                        <a key={f.id} href={`/api/incident-files/${f.id}`} className="px-3 py-2 rounded-lg bg-zinc-800 text-blue-400 hover:underline" title={who(f.uploaderId)}>
+                          📄 {f.name}
+                        </a>
+                      )
+                    )}
+                  </div>
+                )}
+                {(isCarrier || isCustomer) && (
+                  <label className="inline-block text-blue-400 hover:underline cursor-pointer text-sm">
+                    📎 Додати фото / документ
+                    <input type="file" multiple accept="image/*,application/pdf" className="hidden" disabled={busy} onChange={(e) => addFiles(i.id, e.target.files)} />
+                  </label>
+                )}
 
                 {canAnswer && !overdue && (
                   <div className="pt-2 space-y-2">

@@ -57,6 +57,7 @@ export default function CreateCargoPage() {
     notes: "",
     contactPhone: "",
   });
+  const [riskZone, setRiskZone] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
@@ -140,6 +141,7 @@ export default function CreateCargoPage() {
 
     const dataToSend = {
       ...formData,
+      riskZone,
       // У формі тонни, на сервер — кілограми
       weightKg: String(Math.round(Number(String(formData.weightKg).replace(",", ".")) * 1000)),
       // Температуру не надсилаємо, якщо поле приховане
@@ -343,6 +345,18 @@ export default function CreateCargoPage() {
               </div>
             )}
           </div>
+
+          {/* Зона ризику */}
+          <label className="flex items-start gap-3 p-4 rounded-2xl border border-orange-500/40 bg-orange-500/10 cursor-pointer">
+            <input type="checkbox" checked={riskZone} onChange={(e) => setRiskZone(e.target.checked)} className="mt-1 w-5 h-5 accent-orange-500" />
+            <span>
+              <span className="block text-white font-bold">⚠️ Зона ризику</span>
+              <span className="block text-zinc-300 text-sm">
+                Маршрут проходить через прифронтові території чи зону бойових дій. Перевізники побачать позначку заздалегідь і
+                зможуть відмовитися до завантаження без штрафу. Рекомендуємо закласти надбавку до ціни.
+              </span>
+            </span>
+          </label>
 
           {/* Ціна і контакти */}
           <div>

@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { bodyTypeLabel, tons } from "../../../lib/labels";
+import { RiskBadge } from "../../../components/RiskBadge";
 
 export default function PublicSearchPage() {
   const [cargos, setCargos] = useState<any[]>([]);
@@ -42,7 +43,7 @@ export default function PublicSearchPage() {
             {cargos.map((cargo) => (
               <div key={cargo.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
-                  <h3 className="text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity}</h3>
+                  <h3 className="text-2xl font-bold text-white">{cargo.fromCity} → {cargo.toCity} <RiskBadge on={cargo.riskZone} /></h3>
                   <p className="text-zinc-400">{cargo.title}</p>
                   <p className="text-sm text-zinc-500 mt-1">⚖️ {tons(cargo.weightKg)} | 🚚 {bodyTypeLabel(cargo.bodyType)}</p>
                 </div>

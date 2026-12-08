@@ -7,6 +7,7 @@ import { cargoCreateSchema } from "../../../lib/validation";
 import { dispatchCargo, ensureCargoCoords, normalizeCargoCities } from "../../../lib/matching";
 import { distanceBetween } from "../../../lib/geo";
 import { archiveStaleCargos } from "../../../lib/archive";
+import { setCargoRisk, withRisk } from "../../../lib/cargoRisk";
 
 export async function GET(req: Request) {
   try {
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
         orderBy: { createdAt: "desc" },
         include: { customer: { select: { name: true } }, order: { select: { id: true, status: true } } },
       });
-      return NextResponse.json(cargos);
+      return NextResponse.json(await withRisk(cargos));
     }
 
     // Публичная биржа: только опубликованные грузы
@@ -40,7 +41,7 @@ export async function GET(req: Request) {
     // Телефон замовника відкривається лише після підтвердження замовлення (див. /api/orders/[id]).
     // Гостям також не віддаємо ціну.
     return NextResponse.json(
-      cargos.map(({ contactPhone, ...rest }) =>
+      (await withRisk(cargos)).map(({ contactPhone, ...rest }) =>
         user ? { ...rest, contactPhone: null } : { ...rest, contactPhone: null, priceOffered: null, pricePerKm: null }
       )
     );
@@ -90,6 +91,9 @@ export async function POST(req: Request) {
         contactPhone: d.contactPhone,
       },
     });
+
+    // «Зона ризику» — до розсилки, щоб перевізники одразу бачили позначку
+    if (d.riskZone) await setCargoRisk(cargo.id, true).catch((e) => console.error("setCargoRisk:", e));
 
     // AI-диспетчер: координати, відстань маршруту і перша розсилка.
     // Помилка тут не повинна ламати створення вантажу — він уже збережений.
