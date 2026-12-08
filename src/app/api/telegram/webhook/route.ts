@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { handleUpdate } from "../../../../lib/telegramBot";
 
+// ШІ + пошук вантажів можуть зайняти кілька секунд — даємо запас
+export const maxDuration = 60;
+
 // Сюди Telegram надсилає повідомлення боту. Без правильного секрету — відмова.
 export async function POST(req: Request) {
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
