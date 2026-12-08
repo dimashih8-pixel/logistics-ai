@@ -44,8 +44,8 @@ export default function LoginPage() {
         {error && <p className="text-red-500 text-center mb-4">{error}</p>}
         
         <form onSubmit={handleSubmit} className="space-y-4">
-          <input type="email" placeholder="Email" required onChange={(e) => setEmail(e.target.value)} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-          <input type="password" placeholder="Пароль" required onChange={(e) => setPassword(e.target.value)} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          <input type="email" placeholder="Email" required autoCapitalize="none" autoCorrect="off" autoComplete="username" onChange={(e) => setEmail(e.target.value)} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          <input type="password" placeholder="Пароль" required autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                     <div className="flex items-center gap-2 mb-4">
             <input 
               type="checkbox" 

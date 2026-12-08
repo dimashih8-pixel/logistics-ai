@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { suggestEmailFix } from "../../../lib/emailTypos";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -66,7 +67,16 @@ export default function RegisterPage() {
           </div>
 
           <input type="text" placeholder="Ваше ім'я" required onChange={(e) => setFormData({...formData, name: e.target.value})} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
-          <input type="email" placeholder="Email" required onChange={(e) => setFormData({...formData, email: e.target.value})} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          <input type="email" placeholder="Email" required autoCapitalize="none" autoCorrect="off" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          {suggestEmailFix(formData.email) && (
+            <p className="text-yellow-400 text-sm -mt-2">
+              Схоже, описка. Можливо,{" "}
+              <button type="button" onClick={() => setFormData({ ...formData, email: suggestEmailFix(formData.email)! })} className="underline font-bold">
+                {suggestEmailFix(formData.email)}
+              </button>
+              ?
+            </p>
+          )}
           <input type="tel" placeholder="Телефон" onChange={(e) => setFormData({...formData, phone: e.target.value})} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
           <input type="password" placeholder="Пароль" required autoComplete="new-password" onChange={(e) => setFormData({...formData, password: e.target.value})} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
           <p className="text-gray-400 text-xs -mt-2">Щонайменше 8 символів, літери і цифри.</p>

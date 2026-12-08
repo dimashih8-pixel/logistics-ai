@@ -3,6 +3,7 @@ import { prisma } from "../../../lib/db";
 import bcrypt from "bcryptjs";
 import { badRequest, validationError, serverError } from "../../../lib/api";
 import { registerSchema } from "../../../lib/validation";
+import { suggestEmailFix } from "../../../lib/emailTypos";
 import { createToken } from "../../../lib/tokens";
 import { sendEmail, verifyEmailLetter, appUrl } from "../../../lib/email";
 
@@ -11,6 +12,12 @@ export async function POST(req: Request) {
     const parsed = registerSchema.safeParse(await req.json());
     if (!parsed.success) return validationError(parsed.error);
     const { email, password, name, phone, role } = parsed.data;
+
+    // Описка в домені ("gmai.com") — листи не дійдуть, а на телефоні людина не зможе увійти
+    const fix = suggestEmailFix(email);
+    if (fix) {
+      return NextResponse.json({ error: `Схоже, в email описка. Можливо, ви мали на увазі ${fix}?`, suggestion: fix }, { status: 400 });
+    }
 
     const existingUser = await prisma.user.findFirst({
       where: { email: { equals: email, mode: "insensitive" } },
