@@ -35,6 +35,17 @@ export async function GET(req: Request) {
       { command: "stop", description: "Відключити бота від акаунта" },
     ],
   });
+  // Опис бота: показується до натискання Start і в профілі бота
+  await tg("setMyDescription", {
+    description:
+      "🚚 LOGISTICS AI — українська вантажна біржа, яка працює на водія.\n\n" +
+      "Водіям: напишіть або скажіть голосом «я в Полтаві, тент 20 т, вільний завтра» — бот підбере вантажі поруч. Сподобався — тисніть «Взяти».\n\n" +
+      "Замовникам: пропозиції перевізників приходять сюди одразу.\n\n" +
+      "Щоб почати — зареєструйтесь на сайті й натисніть «Підключити Telegram» у кабінеті.",
+  });
+  await tg("setMyShortDescription", {
+    short_description: "Вантажі для водіїв і пропозиції для замовників — одразу в Telegram. Біржа LOGISTICS AI 🇺🇦",
+  });
   const me = await tg("getMe", {});
   return NextResponse.json({
     ok: Boolean(hook?.ok),
