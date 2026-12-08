@@ -14,6 +14,7 @@ const LOCK_MINUTES = 15;
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "./db";
 import bcrypt from "bcryptjs";
+import { typoVariants } from "./emailTypos";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
@@ -29,9 +30,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!email || !password) return null;
 
         // Ищем без учёта регистра, чтобы "Ivan@Mail.com" и "ivan@mail.com" были одним аккаунтом
-        const user = await prisma.user.findFirst({
+        let user = await prisma.user.findFirst({
           where: { email: { equals: email, mode: "insensitive" } },
         });
+        // Акаунт міг бути зареєстрований з опискою в домені ("gmai.com"), а людина вводить правильно ("gmail.com")
+        let fixedEmail: string | null = null;
+        if (!user) {
+          const variants = typoVariants(email);
+          if (variants.length) {
+            user = await prisma.user.findFirst({ where: { OR: variants.map((v) => ({ email: { equals: v, mode: "insensitive" as const } })) } });
+            if (user) fixedEmail = email.toLowerCase();
+          }
+        }
 
         if (!user || !user.passwordHash) {
           // Порівнюємо з фіктивним хешем, щоб час відповіді не видавав, чи існує такий email
@@ -59,6 +69,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
         if (user.failedLogins || user.lockedUntil) {
           await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
+        }
+        // Пароль вірний — виправляємо описку в email акаунта, щоб листи доходили
+        if (fixedEmail) {
+          const taken = await prisma.user.findFirst({ where: { email: { equals: fixedEmail, mode: "insensitive" } }, select: { id: true } });
+          if (!taken) {
+            await prisma.user.update({ where: { id: user.id }, data: { email: fixedEmail, emailVerified: null } });
+            user.email = fixedEmail;
+            user.emailVerified = null;
+          }
         }
 
         // Адміністратори задаються змінною ADMIN_EMAILS у Vercel (через кому).

@@ -49,7 +49,7 @@ export default async function RootLayout(props: {
           <NextIntlClientProvider messages={messages}>
            <Navbar /> {props.children}
            <EmailVerifyBanner />
-           <footer className="bg-zinc-950 border-t border-zinc-900 text-zinc-500 text-xs py-6 px-4 text-center space-x-4">
+           <footer className="relative z-10 bg-zinc-950 border-t border-zinc-900 text-zinc-500 text-xs pt-6 pb-28 px-4 text-center flex flex-wrap justify-center gap-x-4 gap-y-2">
              <span>© {new Date().getFullYear()} LOGISTICS AI</span>
              <Link href="/uk/how-it-works" className="hover:text-white underline">Як це працює</Link>
              <Link href="/uk/terms" className="hover:text-white underline">Умови користування</Link>
