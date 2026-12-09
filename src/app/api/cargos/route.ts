@@ -7,6 +7,7 @@ import { cargoCreateSchema } from "../../../lib/validation";
 import { dispatchCargo, ensureCargoCoords, normalizeCargoCities } from "../../../lib/matching";
 import { distanceBetween } from "../../../lib/geo";
 import { archiveStaleCargos } from "../../../lib/archive";
+import { createCargo } from "../../../lib/cargoCreate";
 import { setCargoRisk, withRisk } from "../../../lib/cargoRisk";
 
 export async function GET(req: Request) {
@@ -62,60 +63,7 @@ export async function POST(req: Request) {
     if (!parsed.success) return validationError(parsed.error);
     const d = parsed.data;
 
-    const cargo = await prisma.cargo.create({
-      data: {
-        customerId: user.id, // из сессии, а не из запроса
-        fromCity: d.fromCity,
-        toCity: d.toCity,
-        fromAddress: d.fromAddress,
-        toAddress: d.toAddress,
-        title: d.title,
-        category: d.category,
-        mode: d.mode,
-        pallets: d.pallets ?? null,
-        tempMin: d.tempMin ?? null,
-        tempMax: d.tempMax ?? null,
-        requirements: d.requirements,
-        weightKg: d.weightKg,
-        volumeM3: d.volumeM3 ?? null,
-        lengthM: d.lengthM ?? null,
-        widthM: d.widthM ?? null,
-        heightM: d.heightM ?? null,
-        bodyType: d.bodyType,
-        distanceKm: d.distanceKm !== undefined ? Math.round(d.distanceKm) : null,
-        pricePerKm: d.pricePerKm ?? null,
-        // В базе Int, а с формы может прийти дробное (км × грн/км)
-        priceOffered: Math.round(d.priceOffered),
-        loadingDate: d.loadingDate,
-        notes: d.notes,
-        contactPhone: d.contactPhone,
-      },
-    });
-
-    // «Зона ризику» — до розсилки, щоб перевізники одразу бачили позначку
-    if (d.riskZone) await setCargoRisk(cargo.id, true).catch((e) => console.error("setCargoRisk:", e));
-
-    // AI-диспетчер: координати, відстань маршруту і перша розсилка.
-    // Помилка тут не повинна ламати створення вантажу — він уже збережений.
-    try {
-      const located = await ensureCargoCoords(cargo.id);
-      if (located && located.distanceKm == null && located.fromLat != null && located.toLat != null) {
-        const route = await distanceBetween(
-          { lat: located.fromLat, lng: located.fromLng! },
-          { lat: located.toLat, lng: located.toLng! }
-        );
-        await prisma.cargo.update({
-          where: { id: cargo.id },
-          data: { distanceKm: route.km, routeHours: route.hours, distanceIsRoad: route.isRoad },
-        });
-      }
-      await normalizeCargoCities(cargo.id).catch((e) => console.error("normalizeCargoCities:", e));
-      const result = await dispatchCargo(cargo.id);
-      console.log(`AI-диспетчер: вантаж ${cargo.id}, радіус ${result.radiusKm}, сповіщено ${result.notified}`);
-    } catch (matchError) {
-      console.error("Ошибка AI-диспетчера (не критично):", matchError);
-    }
-
+    const cargo = await createCargo(user.id, d);
     return NextResponse.json({ message: "Вантаж створено", cargo }, { status: 201 });
   } catch (error) {
     return serverError("ОШИБКА СОЗДАНИЯ ГРУЗА:", error);
