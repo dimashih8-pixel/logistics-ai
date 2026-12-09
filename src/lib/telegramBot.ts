@@ -8,6 +8,7 @@ import { aiConfigured, parseDriverRequest, AiError } from "./ai";
 import { driverSearch } from "./driverSearch";
 import { setAlertsChat } from "./alerts";
 import { updateCargoPrice } from "./priceHint";
+import { customerCargoMessage, customerDraftButton } from "./customerBot";
 import { changeOrderStatus, markUnloaded, respondOrder } from "./orderFlow";
 import { notifyOrderEvent } from "./orderTelegram";
 import { suggestBackhaul } from "./driverSearch";
@@ -86,7 +87,7 @@ export async function handleUpdate(update: any) {
       chatId,
       u.role === "CARRIER"
         ? `✅ Готово, <b>${esc(u.name)}</b>! Сюди приходитимуть підібрані для вас вантажі — їх можна брати однією кнопкою.\n\n${HELP}`
-        : `✅ Готово, <b>${esc(u.name)}</b>! Сюди приходитимуть пропозиції перевізників на ваші вантажі.\n\n/stop — відключити бота`
+        : `✅ Готово, <b>${esc(u.name)}</b>! Сюди приходитимуть пропозиції перевізників на ваші вантажі.\n\n${CUSTOMER_HELP}`
     );
     return;
   }
@@ -186,8 +187,42 @@ export async function handleUpdate(update: any) {
     return;
   }
 
-  await sendMessage(chatId, HELP);
+  // Замовник пише або каже вантаж — ШІ готує чернетку, публікація кнопкою
+  if (u.role === "CUSTOMER" && aiConfigured() && (voice || (text && !text.startsWith("/")))) {
+    if (u.isBlocked) return;
+    await tg("sendChatAction", { chat_id: chatId, action: "typing" });
+    try {
+      if (voice) {
+        if ((voice.duration ?? 0) > 90) {
+          await sendMessage(chatId, "🎙 Голосове задовге — скажіть коротко, до півтори хвилини.");
+          return;
+        }
+        const audio = await downloadFile(voice.file_id);
+        if (!audio) {
+          await sendMessage(chatId, "Не вдалося отримати голосове. Спробуйте ще раз або напишіть текстом.");
+          return;
+        }
+        await customerCargoMessage(u, chatId, { audioBase64: audio, mime: voice.mime_type || "audio/ogg" });
+      } else {
+        await customerCargoMessage(u, chatId, { text });
+      }
+    } catch (e) {
+      console.error("ШІ для замовника:", e);
+      await sendMessage(chatId, e instanceof AiError ? `⚠️ ${esc(e.userMessage)}` : "⚠️ Щось пішло не так. Спробуйте ще раз за хвилину.");
+    }
+    return;
+  }
+
+  await sendMessage(chatId, u.role === "CUSTOMER" ? CUSTOMER_HELP : HELP);
 }
+
+const CUSTOMER_HELP = [
+  "📦 Щоб розмістити вантаж, напишіть або скажіть голосом, наприклад:",
+  "<i>Полтава — Харків, завтра, 5 т ТНП на палетах, тент, 12 000 грн</i>",
+  "",
+  "Сюди ж приходять пропозиції перевізників і етапи рейсу.",
+  "/stop — відключити бота, /help — допомога",
+].join("\n");
 
 /** Завантажує файл (голосове) з Telegram і повертає base64 */
 async function downloadFile(fileId: string): Promise<string | null> {
@@ -213,6 +248,23 @@ async function handleCallback(q: any) {
   const data: string = q.data || "";
 
   if (data.startsWith("o:")) return handleOrderButton(q, chatId, data, answer);
+  if (data.startsWith("c:")) {
+    // Чернетка вантажу замовника: c:pub / c:del
+    const u = await userByChat(chatId);
+    if (!u || u.isBlocked) return answer("Чат не підключено до акаунта", true);
+    if (u.role !== "CUSTOMER") return answer("Розміщувати вантажі можуть лише замовники", true);
+    const r = await customerDraftButton(u, chatId, data.slice(2));
+    await answer(r.text, !r.ok);
+    if (r.ok && q.message) {
+      await tg("editMessageReplyMarkup", {
+        chat_id: chatId,
+        message_id: q.message.message_id,
+        reply_markup: { inline_keyboard: [[{ text: `✓ ${r.text}`, callback_data: "noop" }]] },
+      });
+    }
+    return;
+  }
+  if (data === "noop") return answer("");
   if (data.startsWith("p:")) {
     // Замовник піднімає ціну вантажу кнопкою з підказки
     const [, cargoId, priceStr] = data.split(":");

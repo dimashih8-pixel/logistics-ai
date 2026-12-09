@@ -137,6 +137,15 @@ export async function parseCargoText(text: string): Promise<ParsedCargo> {
   return clean(await geminiJson([{ text: prompt(text, kyivToday()) }], SCHEMA));
 }
 
+/** Те саме з голосового: Gemini слухає аудіо і витягує поля вантажу */
+export async function parseCargoVoice(audioBase64: string, mime = "audio/ogg"): Promise<ParsedCargo> {
+  const parts = [
+    { text: prompt("(див. голосове повідомлення нижче)", kyivToday()) },
+    { inline_data: { mime_type: mime, data: audioBase64 } },
+  ];
+  return clean(await geminiJson(parts, SCHEMA));
+}
+
 /** Запит до Gemini з відповіддю у JSON за схемою. parts — текст і/або аудіо (inline_data). */
 async function geminiJson(parts: any[], schema: any): Promise<any> {
   const raw = await geminiCall({
