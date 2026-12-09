@@ -289,3 +289,49 @@ export async function oblastOf(p: Point): Promise<string | null> {
   if (name) await prisma.geoCache.create({ data: { query: key, lat: p.lat, lng: p.lng, label: name } }).catch(() => {});
   return name;
 }
+
+/**
+ * Лінія маршруту по дорогах для карти: [[lat, lng], ...] (до ~300 точок).
+ * Кешується в GeoCache. null — сервіс маршрутів недоступний (тоді на карті пряма лінія).
+ */
+export async function routeLine(from: Point, to: Point): Promise<[number, number][] | null> {
+  const r3 = (n: number) => n.toFixed(3);
+  const key = `route:${r3(from.lat)},${r3(from.lng)}-${r3(to.lat)},${r3(to.lng)}`;
+  const cached = await prisma.geoCache.findUnique({ where: { query: key } }).catch(() => null);
+  if (cached?.label) {
+    try {
+      return JSON.parse(cached.label);
+    } catch {}
+  }
+  const apiKey = process.env.ORS_API_KEY;
+  if (!apiKey) return null;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch("https://api.openrouteservice.org/v2/directions/driving-hgv/geojson", {
+      method: "POST",
+      headers: { Authorization: apiKey, "Content-Type": "application/json", Accept: "application/geo+json" },
+      body: JSON.stringify({ coordinates: [[from.lng, from.lat], [to.lng, to.lat]], instructions: false }),
+      signal: ctrl.signal,
+      cache: "no-store",
+    }).finally(() => clearTimeout(t));
+    if (!res.ok) {
+      console.error("ORS маршрут:", res.status, (await res.text().catch(() => "")).slice(0, 200));
+      return null;
+    }
+    const coords: [number, number][] = (await res.json())?.features?.[0]?.geometry?.coordinates || [];
+    if (coords.length < 2) return null;
+    // Проріджуємо до ~300 точок і округлюємо — для карти цього досить
+    const step = Math.max(1, Math.ceil(coords.length / 300));
+    const line: [number, number][] = coords
+      .filter((_, i) => i % step === 0 || i === coords.length - 1)
+      .map(([lng, lat]) => [Math.round(lat * 1e4) / 1e4, Math.round(lng * 1e4) / 1e4]);
+    await prisma.geoCache
+      .create({ data: { query: key, lat: from.lat, lng: from.lng, label: JSON.stringify(line) } })
+      .catch(() => {});
+    return line;
+  } catch (e) {
+    console.error("ORS маршрут недоступний:", e);
+    return null;
+  }
+}
