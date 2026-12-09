@@ -9,6 +9,7 @@ import { DowntimeBlock } from "../../../../../components/DowntimeBlock";
 import { IncidentBlock } from "../../../../../components/IncidentBlock";
 import { tons } from "../../../../../lib/labels";
 import { RiskBadge } from "../../../../../components/RiskBadge";
+import { RouteMap } from "../../../../../components/RouteMap";
 
 const STAGE_SHORT: Record<string, string> = {
   PUBLISHED: "Опубліковано",
@@ -240,6 +241,13 @@ export default function OrderDetailsPage() {
 
         {/* Відгуки — після завершення */}
         {session?.user?.id && <OrderReviews order={order} myId={session.user.id} onChanged={loadOrder} />}
+
+        {/* Карта маршруту; поки рейс триває і GPS увімкнено — з машиною */}
+        <RouteMap
+          cargoId={order.cargoId}
+          className="mb-6"
+          truck={order.tracking?.on && order.tracking.lat != null ? { lat: order.tracking.lat, lng: order.tracking.lng, label: "Машина зараз тут" } : null}
+        />
 
         {/* Де машина (GPS) */}
         {order.tracking && (

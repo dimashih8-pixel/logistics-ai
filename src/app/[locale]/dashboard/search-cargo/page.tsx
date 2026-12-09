@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CargoFilters, CargoFilterState } from "./components/CargoFilters";
 import { bodyTypeLabel, tons } from "../../../../lib/labels";
 import { RiskBadge } from "../../../../components/RiskBadge";
+import { RouteMap } from "../../../../components/RouteMap";
 
 const initialFilters: CargoFilterState = {
   fromCity: "",
@@ -206,11 +207,12 @@ export default function SearchCargoPage() {
       {/* МОДАЛЬНОЕ ОКНО ТОРГА */}
       {selectedCargo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-md p-8 shadow-2xl relative">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-3xl w-full max-w-md p-6 md:p-8 shadow-2xl relative max-h-[92vh] overflow-y-auto">
             <button onClick={() => setSelectedCargo(null)} className="absolute top-4 right-4 text-zinc-400 hover:text-white">✕</button>
             
             <h2 className="text-2xl font-bold text-white mb-2">Ваша пропозиція</h2>
-            <p className="text-zinc-400 mb-6">{selectedCargo.fromCity} → {selectedCargo.toCity}</p>
+            <p className="text-zinc-400 mb-4">{selectedCargo.fromCity} → {selectedCargo.toCity}</p>
+            <RouteMap cargoId={selectedCargo.id} className="mb-5" />
 
             {offerStatus === "success" ? (
               <div className="text-center py-8">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { translateStatus } from "../../../../../lib/orderStatus";
 import { tons } from "../../../../../lib/labels";
 import { RiskBadge } from "../../../../../components/RiskBadge";
+import { RouteMap } from "../../../../../components/RouteMap";
 
 const fmtDist = (km: number | null | undefined, road: boolean) =>
   km == null ? "—" : road ? `${km} км` : `≈ ${km} км`;
@@ -97,6 +98,8 @@ export default function CargoDetailsPage() {
             </Link>
           )}
         </div>
+
+        <RouteMap cargoId={cargo.id} className="mb-8" />
 
         <h2 className="text-2xl font-bold text-white mb-4">Пропозиції від перевізників ({offers.length})</h2>
 
