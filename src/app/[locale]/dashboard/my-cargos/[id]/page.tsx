@@ -90,6 +90,7 @@ export default function CargoDetailsPage() {
               {cargo.fromLat == null && " Координати місця завантаження не знайдено, тому машини шукаємо по всій Україні."}
             </div>
           )}
+          {cargo.status === "PUBLISHED" && <PriceAdvice cargoId={cargo.id} />}
           {cargo.order && (
             <Link href={`/uk/dashboard/my-orders/${cargo.order.id}`} className="inline-block mt-3 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-xl">
               Відкрити замовлення →
@@ -239,6 +240,35 @@ export default function CargoDetailsPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// Порада: на вантаж немає пропозицій, а ціна нижча за ринок
+function PriceAdvice({ cargoId }: { cargoId: string }) {
+  const [a, setA] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    fetch(`/api/cargos/${cargoId}/price`).then((r) => r.json()).then((d) => setA(d.advice)).catch(() => {});
+  }, [cargoId]);
+  if (!a) return null;
+  const raise = async () => {
+    setBusy(true);
+    const res = await fetch(`/api/cargos/${cargoId}/price`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ price: a.suggested }),
+    });
+    setBusy(false);
+    if (res.ok) window.location.reload();
+    else alert((await res.json().catch(() => ({}))).error || "Не вдалося змінити ціну");
+  };
+  return (
+    <div className="mt-3 p-3 rounded-xl bg-yellow-500/10 border border-yellow-500/30 text-sm text-yellow-100">
+      💡 Пропозицій поки немає. Ваша ціна — {a.ownPerKm} грн/км, а ринок зараз ≈ {a.marketPerKm} грн/км (за {a.samples} рейсами).
+      <button onClick={raise} disabled={busy} className="block mt-2 px-4 py-2 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-black font-bold disabled:opacity-50">
+        ⬆️ Підняти до {a.suggested.toLocaleString("uk-UA")} грн
+      </button>
     </div>
   );
 }

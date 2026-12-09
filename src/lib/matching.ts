@@ -2,6 +2,7 @@ import { prisma } from "./db";
 import { cityNameUk, distancesTo, geocode, geocodePlace, straightKm, tidyCity, type Point } from "./geo";
 import { telegramNewCargos } from "./telegram";
 import { archiveStaleCargos } from "./archive";
+import { sendPriceHints } from "./priceHint";
 
 /**
  * AI-диспетчер: шукає машини для вантажу і надсилає перевізникам сповіщення.
@@ -238,6 +239,7 @@ export async function dispatcherTick() {
   lastTick = Date.now();
   await archiveStaleCargos().catch((e) => console.error("archiveStaleCargos:", e));
   await backfillCargoCities().catch((e) => console.error("backfillCargoCities:", e));
+  await sendPriceHints().catch((e) => console.error("sendPriceHints:", e));
 
   const cutoff = new Date(Date.now() - WIDEN_AFTER_MIN * 60_000);
   const stale = await prisma.cargo.findMany({
