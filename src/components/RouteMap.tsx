@@ -57,9 +57,11 @@ export function RouteMap({ cargoId, truck = null, className = "" }: { cargoId: s
 
         const m = L.map(box.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false });
         map.current = m;
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+        // Плитки OpenStreetMap (без ключа); темними їх робить CSS-фільтр .map-dark
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 18,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+          className: "map-dark-tiles",
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }).addTo(m);
 
         const from: [number, number] = [data.from.lat, data.from.lng];
@@ -74,7 +76,13 @@ export function RouteMap({ cargoId, truck = null, className = "" }: { cargoId: s
 
         const bounds = L.latLngBounds(line);
         if (truck) bounds.extend([truck.lat, truck.lng]);
-        m.fitBounds(bounds, { padding: [30, 30] });
+        const fit = () => {
+          m.invalidateSize();
+          m.fitBounds(bounds, { padding: [30, 30] });
+        };
+        fit();
+        // Контейнер міг ще не мати розміру (модальне вікно, анімація) — підганяємо ще раз
+        setTimeout(fit, 300);
         setState("ok");
       } catch {
         if (!cancelled) setState("none");
