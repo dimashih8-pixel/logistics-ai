@@ -306,24 +306,38 @@ export async function routeLine(from: Point, to: Point): Promise<[number, number
   const apiKey = process.env.ORS_API_KEY;
   if (!apiKey) return null;
   try {
-    // Спершу маршрут для вантажівки, якщо не вийшло — легковий (лінія для карти майже та сама)
+    // Той самий спосіб запиту, що й для відстаней (POST + Authorization), відповідь — JSON
+    // із закодованою лінією (encoded polyline). Спершу для вантажівки, якщо не вийшло — легковий.
     let coords: [number, number][] = [];
+    const errors: string[] = [];
     for (const profile of ["driving-hgv", "driving-car"]) {
-      const url =
-        `https://api.openrouteservice.org/v2/directions/${profile}?api_key=${encodeURIComponent(apiKey)}` +
-        `&start=${from.lng},${from.lat}&end=${to.lng},${to.lat}`;
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 8000);
-      const res = await fetch(url, { headers: { Accept: "application/geo+json" }, signal: ctrl.signal, cache: "no-store" }).finally(() => clearTimeout(t));
-      if (res.ok) {
-        coords = (await res.json())?.features?.[0]?.geometry?.coordinates || [];
-        if (coords.length >= 2) break;
-      } else {
-        console.error(`ORS маршрут ${profile}:`, res.status, (await res.text().catch(() => "")).slice(0, 200));
+      try {
+        const res = await fetch(`https://api.openrouteservice.org/v2/directions/${profile}`, {
+          method: "POST",
+          headers: { Authorization: apiKey, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ coordinates: [[from.lng, from.lat], [to.lng, to.lat]], instructions: false }),
+          signal: ctrl.signal,
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const geometry = (await res.json())?.routes?.[0]?.geometry;
+          if (typeof geometry === "string") coords = decodePolyline(geometry).map(([lat, lng]) => [lng, lat]);
+          if (coords.length >= 2) break;
+          errors.push(`${profile}: порожня лінія`);
+        } else {
+          errors.push(`${profile}: ${res.status} ${(await res.text().catch(() => "")).slice(0, 150)}`);
+        }
+      } catch (e) {
+        errors.push(`${profile}: ${String(e).slice(0, 100)}`);
+      } finally {
+        clearTimeout(t);
       }
     }
     if (coords.length < 2) {
-      import("./alerts").then((m) => m.alertOwner("Карта: маршрут ORS не побудовано", new Error(`${from.lat},${from.lng} -> ${to.lat},${to.lng}`))).catch(() => {});
+      console.error("ORS маршрут:", errors);
+      import("./alerts").then((m) => m.alertOwner("Карта: маршрут ORS не побудовано", new Error(errors.join(" | ")))).catch(() => {});
       return null;
     }
     // Проріджуємо до ~300 точок і округлюємо — для карти цього досить
@@ -339,4 +353,25 @@ export async function routeLine(from: Point, to: Point): Promise<[number, number
     console.error("ORS маршрут недоступний:", e);
     return null;
   }
+}
+
+/** Розкодовує encoded polyline (точність 5) у [[lat, lng], ...] */
+function decodePolyline(str: string): [number, number][] {
+  const out: [number, number][] = [];
+  let i = 0, lat = 0, lng = 0;
+  while (i < str.length) {
+    for (const which of [0, 1]) {
+      let shift = 0, result = 0, b: number;
+      do {
+        b = str.charCodeAt(i++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20 && i < str.length);
+      const d = result & 1 ? ~(result >> 1) : result >> 1;
+      if (which === 0) lat += d;
+      else lng += d;
+    }
+    out.push([lat / 1e5, lng / 1e5]);
+  }
+  return out;
 }
