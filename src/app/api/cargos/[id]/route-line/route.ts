@@ -3,6 +3,7 @@ import { prisma } from "../../../../../lib/db";
 import { getCurrentUser, unauthorized, notFound, serverError } from "../../../../../lib/api";
 import { ensureCargoCoords } from "../../../../../lib/matching";
 import { routeLine } from "../../../../../lib/geo";
+import { getWimSites, wimsOnLine } from "../../../../../lib/wim";
 
 // Дані для карти маршруту вантажу: точки завантаження/розвантаження і лінія по дорогах
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,11 +26,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const from = { lat: c.fromLat, lng: c.fromLng! };
     const to = { lat: c.toLat, lng: c.toLng! };
     const line = await routeLine(from, to);
+    // Вагові рамки WIM на маршруті (лише коли є лінія по дорогах)
+    const wims = line ? wimsOnLine(line, (await getWimSites().catch(() => ({ sites: [] }))).sites) : [];
     return NextResponse.json({
       ok: true,
       from: { ...from, city: c.fromCity },
       to: { ...to, city: c.toCity },
       line,
+      wims,
     });
   } catch (e) {
     return serverError("Карта маршруту:", e);

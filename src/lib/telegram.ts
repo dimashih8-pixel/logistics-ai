@@ -122,6 +122,7 @@ export async function telegramNewCargos(
         select: {
           id: true, fromCity: true, toCity: true, title: true, weightKg: true, bodyType: true,
           priceOffered: true, distanceKm: true, loadingDate: true, pallets: true,
+          fromLat: true, fromLng: true, toLat: true, toLng: true,
         },
       }),
     ]);
@@ -129,6 +130,13 @@ export async function telegramNewCargos(
     const isBlocked = new Set(blocked.map((b) => b.id));
     const chatOf = new Map(links.filter((l) => !isBlocked.has(l.userId)).map((l) => [l.userId, l.chatId]));
     const cargoOf = new Map(cargos.map((c) => [c.id, c]));
+
+    // Вагові рамки на маршруті — по одному разу на вантаж (лінія маршруту кешується)
+    const { wimsForCargo } = await import("./wim");
+    const wimCount = new Map<string, number>();
+    await Promise.allSettled(
+      cargos.map(async (c) => wimCount.set(c.id, (await wimsForCargo(c)).length))
+    );
 
     await Promise.allSettled(
       items.map(async (it) => {
@@ -144,6 +152,7 @@ export async function telegramNewCargos(
           `💰 <b>${money(c.priceOffered)}</b>`,
           risky.has(c.id) ? `⚠️ <b>Зона ризику</b> — маршрут через зону бойових дій` : "",
           it.distanceKm != null ? `📍 До завантаження ≈ ${Math.round(it.distanceKm)} км` : "",
+          wimCount.get(c.id) ? `⚖️ На маршруті вагових рамок (WIM): ${wimCount.get(c.id)}` : "",
         ].filter(Boolean);
         const buttons: Button[][] = [];
         if (c.priceOffered && it.vehicleId) {
