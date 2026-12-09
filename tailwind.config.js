@@ -6,7 +6,16 @@ module.exports = {
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      fontFamily: {
+        display: ["var(--font-display)", "system-ui", "sans-serif"],
+        body: ["var(--font-body)", "system-ui", "sans-serif"],
+      },
+      colors: {
+        // Жовта дорожня розмітка — акцент біржі (ціни, маршрути)
+        marking: { DEFAULT: "#FACC15", soft: "#FDE68A" },
+      },
+    },
   },
   plugins: [],
 }

@@ -40,3 +40,33 @@
   -webkit-appearance: none;
   opacity: 0 !important;
 }
+
+/* Заголовки — шрифтом Unbounded по всьому сайту */
+h1, h2, h3 {
+  font-family: var(--font-display), system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+/* Дорожня розмітка: жовтий пунктир між містами маршруту */
+.road-dash {
+  background-image: repeating-linear-gradient(90deg, #facc15 0 10px, transparent 10px 18px);
+  height: 3px;
+  border-radius: 2px;
+}
+.road-dash-v {
+  background-image: repeating-linear-gradient(180deg, #facc15 0 10px, transparent 10px 18px);
+  width: 3px;
+}
+
+/* Єдиний «живий» момент: повідомлення бота з'являється, коли блок доходить до екрана */
+@keyframes bot-arrive {
+  0% { opacity: 0; transform: translateY(16px) scale(0.98); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.bot-arrive { opacity: 0; }
+.bot-arrive.is-in { animation: bot-arrive 0.6s cubic-bezier(.2,.8,.2,1) forwards; }
+.bot-arrive.is-in.delay-1 { animation-delay: 0.5s; }
+.bot-arrive.is-in.delay-2 { animation-delay: 1.1s; }
+@media (prefers-reduced-motion: reduce) {
+  .bot-arrive, .bot-arrive.is-in { opacity: 1; animation: none; }
+}
