@@ -3,6 +3,7 @@ import { prisma } from "../../../../lib/db";
 import { getCurrentUser, unauthorized, forbidden, badRequest, serverError } from "../../../../lib/api";
 import { aiConfigured, parseCargoText, AiError } from "../../../../lib/ai";
 import { distanceBetween, geocodePlace } from "../../../../lib/geo";
+import { marketPricePerKm } from "../../../../lib/market";
 
 // Не більше 20 розборів на годину з одного акаунта (захист безкоштовного ліміту Gemini)
 const LIMIT = 20;
@@ -14,26 +15,6 @@ function tooMany(userId: string) {
   recent.push(now);
   hits.set(userId, recent);
   return false;
-}
-
-/** Середня ринкова ціна за км по схожих вантажах за останні 60 днів */
-async function marketPricePerKm(bodyType?: string) {
-  const since = new Date(Date.now() - 60 * 24 * 3600_000);
-  const load = (where: any) =>
-    prisma.cargo.findMany({
-      where: { isDemo: false, createdAt: { gte: since }, distanceKm: { gt: 20 }, priceOffered: { gt: 0 }, ...where },
-      select: { priceOffered: true, distanceKm: true },
-      take: 200,
-      orderBy: { createdAt: "desc" },
-    });
-  let rows = bodyType ? await load({ bodyType }) : [];
-  if (rows.length < 3) rows = await load({});
-  if (rows.length < 3) return null;
-  const perKm = rows.map((r) => r.priceOffered! / r.distanceKm!).sort((a, b) => a - b);
-  // Медіана — щоб один дуже дорогий чи дешевий рейс не зсував ціну
-  const mid = Math.floor(perKm.length / 2);
-  const median = perKm.length % 2 ? perKm[mid] : (perKm[mid - 1] + perKm[mid]) / 2;
-  return { pricePerKm: Math.round(median * 10) / 10, samples: rows.length };
 }
 
 export async function POST(req: Request) {

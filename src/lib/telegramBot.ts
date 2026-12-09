@@ -7,6 +7,7 @@ import { appUrl, ensureTelegramSchema, esc, sendMessage, tg } from "./telegram";
 import { aiConfigured, parseDriverRequest, AiError } from "./ai";
 import { driverSearch } from "./driverSearch";
 import { setAlertsChat } from "./alerts";
+import { updateCargoPrice } from "./priceHint";
 import { changeOrderStatus, markUnloaded, respondOrder } from "./orderFlow";
 import { notifyOrderEvent } from "./orderTelegram";
 import { suggestBackhaul } from "./driverSearch";
@@ -212,6 +213,23 @@ async function handleCallback(q: any) {
   const data: string = q.data || "";
 
   if (data.startsWith("o:")) return handleOrderButton(q, chatId, data, answer);
+  if (data.startsWith("p:")) {
+    // Замовник піднімає ціну вантажу кнопкою з підказки
+    const [, cargoId, priceStr] = data.split(":");
+    const u = await userByChat(chatId);
+    if (!u || u.isBlocked) return answer("Чат не підключено до акаунта", true);
+    const r = await updateCargoPrice(u.id, cargoId, Number(priceStr));
+    if (!r.ok) return answer(r.error || "Не вдалося", true);
+    await answer("Ціну оновлено ✅");
+    if (q.message) {
+      await tg("editMessageReplyMarkup", {
+        chat_id: chatId,
+        message_id: q.message.message_id,
+        reply_markup: { inline_keyboard: [[{ text: `✓ Ціна ${Number(priceStr).toLocaleString("uk-UA")} грн — вантаж розіслано знову`, url: `${appUrl()}/uk/dashboard/my-cargos/${cargoId}` }]] },
+      });
+    }
+    return;
+  }
   if (!data.startsWith("t:")) return answer("Кнопка застаріла");
   const [, cargoId, vehicleId] = data.split(":");
 
