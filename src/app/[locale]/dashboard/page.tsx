@@ -82,6 +82,7 @@ export default function DashboardPage() {
                 href="/uk/dashboard/create-cargo" 
                 className="relative h-72 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-all duration-500 block group shadow-2xl hover:-translate-y-1 bg-zinc-900 cursor-pointer"
               >
+                <BackgroundVideo src="/card-create.mp4" poster="/card-create-poster.jpg" className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-70 transition-all duration-700 z-0 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-transparent z-10"></div>
                 <div className="relative z-20 p-8 h-full flex flex-col justify-end">
                   <h2 className="text-3xl font-bold text-white mb-2 transition-colors group-hover:text-zinc-200">Створити вантаж</h2>
@@ -93,6 +94,7 @@ export default function DashboardPage() {
                 href="/uk/dashboard/my-cargos"
                 className="relative h-72 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-all duration-500 block group shadow-2xl hover:-translate-y-1 bg-zinc-900"
               >
+                <BackgroundVideo src="/card-cargos.mp4" poster="/card-cargos-poster.jpg" className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-70 transition-all duration-700 z-0 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-transparent z-10"></div>
                 <div className="relative z-20 p-8 h-full flex flex-col justify-end">
                   <h2 className="text-3xl font-bold text-white mb-2 transition-colors group-hover:text-zinc-200">Мої вантажі</h2>
@@ -104,6 +106,7 @@ export default function DashboardPage() {
                 href="/uk/dashboard/my-orders"
                 className="relative h-72 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-all duration-500 block group shadow-2xl hover:-translate-y-1 bg-zinc-900"
               >
+                <BackgroundVideo src="/card-orders.mp4" poster="/card-orders-poster.jpg" className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-70 transition-all duration-700 z-0 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-transparent z-10"></div>
                 <div className="relative z-20 p-8 h-full flex flex-col justify-end">
                   <h2 className="text-3xl font-bold text-white mb-2 transition-colors group-hover:text-zinc-200">Мої замовлення</h2>
@@ -141,6 +144,7 @@ export default function DashboardPage() {
                 href="/uk/dashboard/my-offers"
                 className="relative h-72 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-all duration-500 block group shadow-2xl hover:-translate-y-1 bg-zinc-900"
               >
+                <BackgroundVideo src="/card-offers.mp4" poster="/card-offers-poster.jpg" className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-70 transition-all duration-700 z-0 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-transparent z-10"></div>
                 <div className="relative z-20 p-8 h-full flex flex-col justify-end">
                   <h2 className="text-3xl font-bold text-white mb-2 transition-colors group-hover:text-zinc-200">Мої пропозиції</h2>
@@ -152,7 +156,7 @@ export default function DashboardPage() {
                 href="/uk/dashboard/my-vehicles"
                 className="relative h-72 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-all duration-500 block group shadow-2xl hover:-translate-y-1 bg-zinc-900"
               >
-                <img src="/fleet-bg.avif" alt="Fleet" className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-60 transition-all duration-700 z-0 group-hover:scale-105" />
+                <BackgroundVideo src="/card-fleet.mp4" poster="/card-fleet-poster.jpg" className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-70 transition-all duration-700 z-0 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent z-10"></div>
                 <div className="relative z-20 p-8 h-full flex flex-col justify-end">
                   <h2 className="text-3xl font-bold text-white mb-2 transition-colors group-hover:text-zinc-200">Мій автопарк</h2>
@@ -164,6 +168,7 @@ export default function DashboardPage() {
                 href="/uk/dashboard/my-orders"
                 className="relative h-72 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-600 transition-all duration-500 block group shadow-2xl hover:-translate-y-1 bg-zinc-900"
               >
+                <BackgroundVideo src="/card-orders.mp4" poster="/card-orders-poster.jpg" className="absolute inset-0 w-full h-full object-cover opacity-30 group-hover:opacity-70 transition-all duration-700 z-0 group-hover:scale-105" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-transparent z-10"></div>
                 <div className="relative z-20 p-8 h-full flex flex-col justify-end">
                   <h2 className="text-3xl font-bold text-white mb-2 transition-colors group-hover:text-zinc-200">Мої замовлення</h2>
