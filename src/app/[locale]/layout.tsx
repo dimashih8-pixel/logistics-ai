@@ -9,6 +9,11 @@ import { isLocale } from '../../i18n/routing';
 import { EmailVerifyBanner } from '../../components/EmailVerifyBanner';
 import { AiHelpWidget } from '../../components/AiHelpWidget';
 import Link from 'next/link';
+import { Unbounded, Manrope } from 'next/font/google';
+
+// Unbounded — український шрифт для заголовків; Manrope — для тексту. Обидва з кирилицею.
+const display = Unbounded({ subsets: ['latin', 'cyrillic'], weight: ['500', '700', '900'], variable: '--font-display', display: 'swap' });
+const body = Manrope({ subsets: ['latin', 'cyrillic'], weight: ['400', '500', '600', '700', '800'], variable: '--font-body', display: 'swap' });
 
 const SITE_URL = (process.env.APP_URL || "https://logistics-ai-w5md.vercel.app").replace(/\/$/, "");
 const DESCRIPTION = "Українська вантажна біржа, яка працює на водія: ШІ-диспетчер сам підбирає вантажі, а вони приходять у Telegram.";
@@ -44,8 +49,8 @@ export default async function RootLayout(props: {
   const messages = await getMessages();
 
   return (
-    <html lang={locale}>
-      <body>
+    <html lang={locale} className={`${display.variable} ${body.variable}`}>
+      <body className="font-body">
         <Providers>
           <NextIntlClientProvider messages={messages}>
            <Navbar /> {props.children}
