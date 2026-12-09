@@ -17,6 +17,10 @@ export type Distance = { km: number; hours: number | null; isRoad: boolean };
 
 const TIMEOUT_MS = 4000;
 
+// OpenRouteService переїхав: api.openrouteservice.org вимкнено (410 "Deprecated HeiGIT API URL"),
+// новий адрес — api.heigit.org/openrouteservice. Можна перевизначити змінною ORS_BASE_URL.
+const ORS_BASE = (process.env.ORS_BASE_URL || "https://api.heigit.org/openrouteservice").replace(/\/$/, "");
+
 async function fetchWithTimeout(url: string, init: RequestInit = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -49,7 +53,7 @@ async function geocodeORS(query: string): Promise<GeocodeResult & { label?: stri
   const apiKey = process.env.ORS_API_KEY;
   if (!apiKey) return { point: null, error: "немає ключа ORS_API_KEY" };
   const url =
-    "https://api.openrouteservice.org/geocode/search?size=1&boundary.country=UA&lang=uk&api_key=" +
+    `${ORS_BASE}/geocode/search?size=1&boundary.country=UA&lang=uk&api_key=` +
     encodeURIComponent(apiKey) +
     "&text=" +
     encodeURIComponent(query);
@@ -132,7 +136,7 @@ export async function reverseGeocode(p: Point): Promise<string | null> {
     const apiKey = process.env.ORS_API_KEY;
     if (apiKey) {
       const url =
-        `https://api.openrouteservice.org/geocode/reverse?size=1&lang=uk&layers=locality,localadmin,county` +
+        `${ORS_BASE}/geocode/reverse?size=1&lang=uk&layers=locality,localadmin,county` +
         `&point.lat=${p.lat}&point.lon=${p.lng}&api_key=${encodeURIComponent(apiKey)}`;
       const res = await fetchWithTimeout(url, { headers: { Accept: "application/json" } });
       if (res.ok) {
@@ -180,7 +184,7 @@ export async function distancesTo(sources: Point[], dest: Point): Promise<Distan
 
   try {
     const locations = [...sources, dest].map((p) => [p.lng, p.lat]);
-    const res = await fetchWithTimeout("https://api.openrouteservice.org/v2/matrix/driving-hgv", {
+    const res = await fetchWithTimeout(`${ORS_BASE}/v2/matrix/driving-hgv`, {
       method: "POST",
       headers: { Authorization: apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -192,7 +196,10 @@ export async function distancesTo(sources: Point[], dest: Point): Promise<Distan
       }),
     });
     if (!res.ok) {
-      console.error("OpenRouteService:", res.status, await res.text().catch(() => ""));
+      const body = await res.text().catch(() => "");
+      console.error("OpenRouteService:", res.status, body);
+      // Відстані тихо перейшли б на "по прямій" — краще одразу знати
+      import("./alerts").then((m) => m.alertOwner("Відстані ORS не працюють", new Error(`${res.status} ${body.slice(0, 200)}`))).catch(() => {});
       return fallback();
     }
     const data = await res.json();
@@ -235,7 +242,7 @@ export async function cityNameUk(p: Point): Promise<string | null> {
     const apiKey = process.env.ORS_API_KEY;
     if (apiKey) {
       const url =
-        `https://api.openrouteservice.org/geocode/reverse?size=1&lang=uk&layers=locality` +
+        `${ORS_BASE}/geocode/reverse?size=1&lang=uk&layers=locality` +
         `&point.lat=${p.lat}&point.lon=${p.lng}&api_key=${encodeURIComponent(apiKey)}`;
       const res = await fetchWithTimeout(url, { headers: { Accept: "application/json" } });
       if (res.ok) name = (await res.json())?.features?.[0]?.properties?.locality || null;
@@ -314,7 +321,7 @@ export async function routeLine(from: Point, to: Point): Promise<[number, number
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 8000);
       try {
-        const res = await fetch(`https://api.openrouteservice.org/v2/directions/${profile}`, {
+        const res = await fetch(`${ORS_BASE}/v2/directions/${profile}`, {
           method: "POST",
           headers: { Authorization: apiKey, "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify({ coordinates: [[from.lng, from.lat], [to.lng, to.lat]], instructions: false }),
