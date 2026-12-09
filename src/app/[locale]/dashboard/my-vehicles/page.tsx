@@ -9,6 +9,7 @@ export default function MyVehiclesPage() {
   const { data: session } = useSession();
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [typeFilter, setTypeFilter] = useState<string>("ALL");
 
   useEffect(() => {
     if (session?.user?.id) {
@@ -16,19 +17,7 @@ export default function MyVehiclesPage() {
         .then((res) => res.json())
         .then((data) => {
           if (Array.isArray(data)) {
-            // Сортируем: сначала свободные (isAvailable: true), потом остальные
-            const sorted = [...data].sort((a, b) => {
-              // Приоритет 1: Свободные машины
-              if (a.isAvailable && !b.isAvailable) return -1;
-              if (!a.isAvailable && b.isAvailable) return 1;
-              
-              // Приоритет 2: Если обе свободны, но одна на ремонте
-              if (a.status === "IN_REPAIR" && b.status !== "IN_REPAIR") return 1;
-              if (a.status !== "IN_REPAIR" && b.status === "IN_REPAIR") return -1;
-              
-              return 0;
-            });
-            setVehicles(sorted);
+            setVehicles(data);
           }
           setLoading(false);
         });
@@ -101,57 +90,100 @@ export default function MyVehiclesPage() {
         ) : vehicles.length === 0 ? (
           <p className="text-zinc-400">У вас ще немає доданих машин.</p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {vehicles.map((v) => (
+          <>
+            {/* Фільтр за типом кузова */}
+            <div className="flex flex-wrap gap-2 mb-6">
+              {[["ALL", "Усі"], ...[...new Set<string>(vehicles.map((v: any) => String(v.type)))].map((t) => [t, bodyTypeLabel(t)])].map(([key, label]) => {
+                const count = key === "ALL" ? vehicles.length : vehicles.filter((v) => v.type === key).length;
+                return (
+                  <button
+                    key={key}
+                    onClick={() => setTypeFilter(key)}
+                    className={`px-4 py-2 rounded-xl text-sm font-bold border transition ${
+                      typeFilter === key ? "bg-blue-600 border-blue-500 text-white" : "bg-zinc-900 border-zinc-800 text-zinc-300 hover:border-zinc-600"
+                    }`}
+                  >
+                    {label} <span className="opacity-60">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Групи за станом: вільні -> у рейсі -> на ремонті; всередині — за типом і тоннажем */}
+            {[
+              { key: "free", title: "🟢 Вільні", test: (v: any) => v.status !== "IN_REPAIR" && v.isAvailable },
+              { key: "busy", title: "🚚 У рейсі", test: (v: any) => v.status !== "IN_REPAIR" && !v.isAvailable },
+              { key: "repair", title: "🛠 На ремонті", test: (v: any) => v.status === "IN_REPAIR" },
+            ].map((group) => {
+              const list = vehicles
+                .filter((v) => (typeFilter === "ALL" || v.type === typeFilter) && group.test(v))
+                .sort(
+                  (a, b) =>
+                    bodyTypeLabel(a.type).localeCompare(bodyTypeLabel(b.type), "uk") ||
+                    b.capacityKg - a.capacityKg ||
+                    String(a.plateNumber || "").localeCompare(String(b.plateNumber || ""), "uk")
+                );
+              if (list.length === 0) return null;
+              return (
+                <section key={group.key} className="mb-10">
+                  <h2 className="text-xl font-bold text-white mb-4">
+                    {group.title} <span className="text-zinc-500 font-normal">({list.length})</span>
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {list.map((v) => (
               <div key={v.id} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex flex-col relative overflow-hidden">
-                <div className="flex justify-between items-start mb-3">
-                  <div>
-                    <h3 className="text-xl font-bold text-white">{v.plateNumber || "Без номеру"}</h3>
-                    <p className="text-zinc-400 text-xs mt-1">{bodyTypeLabel(v.type)}</p>
+                        <div className="flex justify-between items-start mb-3">
+                          <div>
+                            <h3 className="text-xl font-bold text-white">{v.plateNumber ? v.plateNumber.toUpperCase() : "Без номеру"}</h3>
+                            <p className="text-zinc-400 text-xs mt-1">{bodyTypeLabel(v.type)}</p>
+                          </div>
+                          <span className={`px-2 py-1 rounded-full text-[10px] font-bold ${
+                            v.status === "IN_REPAIR" ? 'bg-yellow-500/20 text-yellow-400' : 
+                            v.isAvailable ? 'bg-green-500/20 text-green-400' : 
+                            'bg-red-500/20 text-red-400'
+                          }`}>
+                            {v.status === "IN_REPAIR" ? "На ремонті" : v.isAvailable ? "Вільна" : "Зайнята"}
+                          </span>
+                        </div>
+                        
+                        <div className="text-xs text-zinc-300 space-y-1.5 mb-4">
+                          <p>⚖️ Вантажопідйомність: <span className="font-bold">{tons(v.capacityKg)}</span></p>
+                          <p>
+                            ⏱ Простій: <span className="font-bold">{v.waitRatePerHour != null ? `${v.waitRatePerHour} грн/год` : "не вказано"}</span>{" "}
+                            <button onClick={() => changeWaitRate(v.id, v.waitRatePerHour, v.capacityKg)} className="text-blue-400 hover:underline">змінити</button>
+                          </p>
+
+                          <p>
+                            📍 Поточне місто: <span className="font-bold">{v.currentCity ? v.currentCity.charAt(0).toUpperCase() + v.currentCity.slice(1) : "Не вказано"}</span>{" "}
+                            <button onClick={() => changeLocation(v.id, v.currentCity)} className="text-blue-400 hover:underline">змінити</button>
+                          </p>
+                          {v.currentCity && v.currentLat == null && (
+                            <p className="text-yellow-400">Місто не знайдено на карті — диспетчер не зможе надсилати цій машині вантажі. Вкажіть місто інакше.</p>
+                          )}
+                        </div>
+
+                        <div className="mt-auto pt-3 border-t border-zinc-800 flex flex-col gap-2">
+                          <button 
+                            onClick={() => toggleRepair(v.id, v.status)}
+                            className={`w-full text-xs font-bold px-3 py-1.5 rounded-lg transition ${v.status === "IN_REPAIR" ? 'bg-green-600/20 text-green-400 hover:bg-green-600/40' : 'bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/40'}`}
+                          >
+                            {v.status === "IN_REPAIR" ? "Зробити активною" : "На ремонт"}
+                          </button>
+
+                          <button 
+                            onClick={() => deleteVehicle(v.id)}
+                            className="w-full text-xs font-bold px-3 py-1.5 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600/40 transition"
+                          >
+                            Видалити
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <span className={`px-2 py-1 rounded-full text-[10px] font-bold ${
-                    v.status === "IN_REPAIR" ? 'bg-yellow-500/20 text-yellow-400' : 
-                    v.isAvailable ? 'bg-green-500/20 text-green-400' : 
-                    'bg-red-500/20 text-red-400'
-                  }`}>
-                    {v.status === "IN_REPAIR" ? "На ремонті" : v.isAvailable ? "Вільна" : "Зайнята"}
-                  </span>
-                </div>
-                
-                <div className="text-xs text-zinc-300 space-y-1.5 mb-4">
-                  <p>⚖️ Вантажопідйомність: <span className="font-bold">{tons(v.capacityKg)}</span></p>
-                  <p>
-                    ⏱ Простій: <span className="font-bold">{v.waitRatePerHour != null ? `${v.waitRatePerHour} грн/год` : "не вказано"}</span>{" "}
-                    <button onClick={() => changeWaitRate(v.id, v.waitRatePerHour, v.capacityKg)} className="text-blue-400 hover:underline">змінити</button>
-                  </p>
-
-                  <p>
-                    📍 Поточне місто: <span className="font-bold">{v.currentCity || "Не вказано"}</span>{" "}
-                    <button onClick={() => changeLocation(v.id, v.currentCity)} className="text-blue-400 hover:underline">змінити</button>
-                  </p>
-                  {v.currentCity && v.currentLat == null && (
-                    <p className="text-yellow-400">Координати міста не знайдено — диспетчер шукатиме для неї вантажі лише по всій Україні.</p>
-                  )}
-                </div>
-
-                <div className="mt-auto pt-3 border-t border-zinc-800 flex flex-col gap-2">
-                  <button 
-                    onClick={() => toggleRepair(v.id, v.status)}
-                    className={`w-full text-xs font-bold px-3 py-1.5 rounded-lg transition ${v.status === "IN_REPAIR" ? 'bg-green-600/20 text-green-400 hover:bg-green-600/40' : 'bg-yellow-600/20 text-yellow-400 hover:bg-yellow-600/40'}`}
-                  >
-                    {v.status === "IN_REPAIR" ? "Зробити активною" : "На ремонт"}
-                  </button>
-
-                  <button 
-                    onClick={() => deleteVehicle(v.id)}
-                    className="w-full text-xs font-bold px-3 py-1.5 rounded-lg bg-red-600/20 text-red-400 hover:bg-red-600/40 transition"
-                  >
-                    Видалити
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+                </section>
+              );
+            })}
+          </>
         )}
       </div>
     </div>
