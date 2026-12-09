@@ -86,7 +86,7 @@ export default function CargoDetailsPage() {
           {cargo.status === "PUBLISHED" && (
             <div className="mt-3 p-3 rounded-xl bg-blue-600/10 border border-blue-600/30 text-sm text-blue-200">
               🤖 AI-диспетчер: пошук машин — {radiusText(cargo.dispatchRadiusKm)}, сповіщено перевізників: {cargo._count?.notifications ?? 0}.
-              {cargo.dispatchRadiusKm !== 0 && " Якщо за 15 хвилин пропозицій не буде, радіус розшириться."}
+              {cargo.dispatchRadiusKm !== 0 && cargo.dispatchRadiusKm !== 350 && " Якщо за 15 хвилин пропозицій не буде, радіус розшириться (максимум до 350 км)."}
               {cargo.fromLat == null && " Координати місця завантаження не знайдено, тому машини шукаємо по всій Україні."}
             </div>
           )}

@@ -7,16 +7,19 @@ import { sendPriceHints } from "./priceHint";
 /**
  * AI-диспетчер: шукає машини для вантажу і надсилає перевізникам сповіщення.
  *
- * Динамічний радіус: 20 км -> 50 км -> 100 км -> вся Україна (0).
- *  - Одразу після публікації беремо найменший радіус, де є хоча б MIN_CANDIDATES машин.
+ * Динамічний радіус: 20 -> 50 -> 100 -> 200 -> 350 км від місця завантаження.
+ *  - Одразу після публікації беремо найменший радіус (не більше INITIAL_MAX_KM), де є хоча б MIN_CANDIDATES машин.
+ *    Раніше при малій кількості машин диспетчер одразу стрибав на "всю Україну" — і водій з Києва
+ *    отримував вантаж Львів → Ужгород. Тепер далі 100 км — лише поступово, і не далі 350 км.
  *  - Якщо за WIDEN_AFTER_MIN хвилин пропозицій немає — розширюємо на наступний крок
  *    (dispatcherTick, його викликає опитування сповіщень, окремий cron не потрібен).
  * Фільтр: вільна, активна (не на ремонті), кузов підходить, вантажопідйомності вистачає,
  * перевізник онлайн і це не власник вантажу. Одному перевізнику — одне сповіщення на вантаж.
- * Машини без відомого місцезнаходження потрапляють лише на кроці "вся Україна".
+ * Машини без відомого місцезнаходження вантажів не отримують (крім вантажів без координат завантаження).
  */
 
-export const RADIUS_STEPS = [20, 50, 100, 0] as const;
+export const RADIUS_STEPS = [20, 50, 100, 200, 350] as const;
+const INITIAL_MAX_KM = 100;
 const MIN_CANDIDATES = 3;
 const WIDEN_AFTER_MIN = 15;
 const NOTIFICATION_TTL_MS = 2 * 60 * 60 * 1000;
@@ -164,7 +167,8 @@ export async function dispatchCargo(cargoId: string, { widen = false } = {}) {
   // Без координат місця завантаження радіус не має сенсу — одразу вся Україна
   if (!pickup) idx = RADIUS_STEPS.length - 1;
   if (!widen) {
-    while (idx < RADIUS_STEPS.length - 1 && inRadius(RADIUS_STEPS[idx]).length < MIN_CANDIDATES) idx++;
+    // Одразу — не далі 100 км; далі розширюємо лише з часом, якщо ніхто не відгукнувся
+    while (RADIUS_STEPS[idx] < INITIAL_MAX_KM && inRadius(RADIUS_STEPS[idx]).length < MIN_CANDIDATES) idx++;
   }
   idx = Math.min(idx, RADIUS_STEPS.length - 1);
   const radiusKm = RADIUS_STEPS[idx];
@@ -246,7 +250,7 @@ export async function dispatcherTick() {
     where: {
       status: "PUBLISHED",
       dispatchedAt: { lt: cutoff },
-      dispatchRadiusKm: { not: 0 },
+      dispatchRadiusKm: { notIn: [0, RADIUS_STEPS[RADIUS_STEPS.length - 1]] },
       offers: { none: {} },
     },
     select: { id: true },
@@ -319,7 +323,9 @@ export async function findCargosForCarrier(carrierId: string) {
 
   const matches: { cargoId: string; vehicleId: string; km: number | null; radius: number; spare: number }[] = [];
   for (const c of cargos) {
-    const radius = c.dispatchRadiusKm ?? CARRIER_DEFAULT_RADIUS_KM;
+    // 0 ("вся Україна") лишився у старих вантажах — тепер це максимум 350 км
+    const MAX_R = RADIUS_STEPS[RADIUS_STEPS.length - 1];
+    const radius = c.dispatchRadiusKm === 0 ? MAX_R : c.dispatchRadiusKm ?? CARRIER_DEFAULT_RADIUS_KM;
     const pickup = c.fromLat != null && c.fromLng != null ? { lat: c.fromLat, lng: c.fromLng } : null;
     let best: (typeof matches)[number] | null = null;
 
@@ -330,8 +336,8 @@ export async function findCargosForCarrier(carrierId: string) {
         pickup && v.currentLat != null && v.currentLng != null
           ? Math.round(straightKm({ lat: v.currentLat, lng: v.currentLng }, pickup))
           : null;
-      // Без координат (у вантажу чи машини) — лише якщо вантаж шукає по всій Україні або його місце невідоме
-      const fits = km == null ? radius === 0 || !pickup : radius === 0 || km <= radius;
+      // Машина без координат — лише для вантажів без координат завантаження
+      const fits = km == null ? !pickup : km <= radius;
       if (!fits) continue;
       const cand = { cargoId: c.id, vehicleId: v.id, km, radius, spare: v.capacityKg - c.weightKg };
       if (!best || (km ?? Infinity) < (best.km ?? Infinity) || ((km ?? Infinity) === (best.km ?? Infinity) && cand.spare < best.spare)) {
