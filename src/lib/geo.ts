@@ -306,21 +306,26 @@ export async function routeLine(from: Point, to: Point): Promise<[number, number
   const apiKey = process.env.ORS_API_KEY;
   if (!apiKey) return null;
   try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 8000);
-    const res = await fetch("https://api.openrouteservice.org/v2/directions/driving-hgv/geojson", {
-      method: "POST",
-      headers: { Authorization: apiKey, "Content-Type": "application/json", Accept: "application/geo+json" },
-      body: JSON.stringify({ coordinates: [[from.lng, from.lat], [to.lng, to.lat]], instructions: false }),
-      signal: ctrl.signal,
-      cache: "no-store",
-    }).finally(() => clearTimeout(t));
-    if (!res.ok) {
-      console.error("ORS маршрут:", res.status, (await res.text().catch(() => "")).slice(0, 200));
+    // Спершу маршрут для вантажівки, якщо не вийшло — легковий (лінія для карти майже та сама)
+    let coords: [number, number][] = [];
+    for (const profile of ["driving-hgv", "driving-car"]) {
+      const url =
+        `https://api.openrouteservice.org/v2/directions/${profile}?api_key=${encodeURIComponent(apiKey)}` +
+        `&start=${from.lng},${from.lat}&end=${to.lng},${to.lat}`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 8000);
+      const res = await fetch(url, { headers: { Accept: "application/geo+json" }, signal: ctrl.signal, cache: "no-store" }).finally(() => clearTimeout(t));
+      if (res.ok) {
+        coords = (await res.json())?.features?.[0]?.geometry?.coordinates || [];
+        if (coords.length >= 2) break;
+      } else {
+        console.error(`ORS маршрут ${profile}:`, res.status, (await res.text().catch(() => "")).slice(0, 200));
+      }
+    }
+    if (coords.length < 2) {
+      import("./alerts").then((m) => m.alertOwner("Карта: маршрут ORS не побудовано", new Error(`${from.lat},${from.lng} -> ${to.lat},${to.lng}`))).catch(() => {});
       return null;
     }
-    const coords: [number, number][] = (await res.json())?.features?.[0]?.geometry?.coordinates || [];
-    if (coords.length < 2) return null;
     // Проріджуємо до ~300 точок і округлюємо — для карти цього досить
     const step = Math.max(1, Math.ceil(coords.length / 300));
     const line: [number, number][] = coords
