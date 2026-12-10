@@ -5,6 +5,7 @@ import Link from "next/link";
 import { GpsCard } from "../../../components/GpsCard";
 import { TelegramCard } from "../../../components/TelegramCard";
 import { VerificationCard } from "../../../components/VerificationCard";
+import { MyStats } from "../../../components/MyStats";
 import BackgroundVideo from "../../../components/BackgroundVideo";
 
 export default function DashboardPage() {
@@ -76,6 +77,7 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
+        <MyStats />
         <TelegramCard isCustomer={isCustomer} />
         <VerificationCard />
         {!isCustomer && <GpsCard isOnline={isOnline} />}
