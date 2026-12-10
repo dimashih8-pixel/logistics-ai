@@ -1,7 +1,7 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { BODY_TYPES } from "../../../../lib/labels";
 
@@ -29,7 +29,16 @@ const TEMP_CATEGORIES = ["PERISHABLE", "FROZEN"];
 const inputCls = "w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 focus:border-blue-500 outline-none transition";
 const labelCls = "block text-zinc-400 text-sm mb-2";
 
+// useSearchParams потребує Suspense під час збірки
 export default function CreateCargoPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-zinc-950" />}>
+      <CreateCargoForm />
+    </Suspense>
+  );
+}
+
+function CreateCargoForm() {
   const { data: session } = useSession();
   const router = useRouter();
   const [formData, setFormData] = useState({
@@ -58,6 +67,34 @@ export default function CreateCargoPage() {
     contactPhone: "",
   });
   const [riskZone, setRiskZone] = useState(false);
+
+  // Режим редагування: /uk/dashboard/create-cargo?edit=<id>
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("edit");
+  const [editLoaded, setEditLoaded] = useState(false);
+  const [hasOffers, setHasOffers] = useState(false);
+  useEffect(() => {
+    if (!editId) return;
+    fetch(`/api/cargos/${editId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((c) => {
+        if (!c) return;
+        const str = (v: any) => (v === null || v === undefined ? "" : String(v));
+        setFormData((prev) => ({
+          ...prev,
+          fromCity: str(c.fromCity), fromAddress: str(c.fromAddress), toCity: str(c.toCity), toAddress: str(c.toAddress),
+          title: str(c.title), category: str(c.category) || "GENERAL", weightKg: c.weightKg ? String(c.weightKg / 1000) : "",
+          volumeM3: str(c.volumeM3), lengthM: str(c.lengthM), widthM: str(c.widthM), heightM: str(c.heightM), pallets: str(c.pallets),
+          tempMin: str(c.tempMin), tempMax: str(c.tempMax), requirements: str(c.requirements), bodyType: str(c.bodyType) || "TENT",
+          mode: str(c.mode) || "QUICK", distanceKm: str(c.distanceKm), pricePerKm: str(c.pricePerKm), priceOffered: str(c.priceOffered),
+          loadingDate: c.loadingDate ? String(c.loadingDate).slice(0, 10) : "", notes: str(c.notes), contactPhone: str(c.contactPhone),
+        }));
+        setRiskZone(Boolean(c.riskZone));
+        if (c.volumeM3 || c.lengthM || c.requirements) setShowMore(true);
+        setEditLoaded(true);
+      });
+    fetch(`/api/offers?cargoId=${editId}`).then((r) => (r.ok ? r.json() : [])).then((o) => setHasOffers(Array.isArray(o) && o.some((x: any) => x.status === "pending"))).catch(() => {});
+  }, [editId]);
   const [showMore, setShowMore] = useState(false);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
@@ -149,15 +186,15 @@ export default function CreateCargoPage() {
       tempMax: needsTemp ? formData.tempMax : "",
     };
 
-    const res = await fetch("/api/cargos", {
-      method: "POST",
+    const res = await fetch(editId ? `/api/cargos/${editId}` : "/api/cargos", {
+      method: editId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(dataToSend),
     });
 
     setSending(false);
     if (res.ok) {
-      router.push("/uk/dashboard/my-cargos");
+      router.push(editId ? `/uk/dashboard/my-cargos/${editId}` : "/uk/dashboard/my-cargos");
     } else {
       const data = await res.json().catch(() => ({}));
       setError(data.error || "Помилка створення вантажу");
@@ -168,11 +205,18 @@ export default function CreateCargoPage() {
     <div className="min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
       <div className="max-w-4xl mx-auto bg-zinc-900 p-6 md:p-8 rounded-3xl shadow-2xl border border-zinc-800">
         <div className="flex justify-between items-center mb-8 border-b border-zinc-800 pb-4">
-          <h1 className="text-3xl font-bold text-white">Створити вантаж</h1>
+          <h1 className="text-3xl font-bold text-white">{editId ? "Редагувати вантаж" : "Створити вантаж"}</h1>
           <Link href="/uk/dashboard" className="text-zinc-400 hover:text-white transition">← Назад</Link>
         </div>
 
-        {aiEnabled && (
+        {editId && hasOffers && (
+          <p className="mb-6 p-3 rounded-xl bg-yellow-500/10 border border-yellow-500/30 text-yellow-100 text-sm">
+            ⚠️ На вантаж уже є пропозиції. Якщо змінити маршрут, вагу, кузов, дату чи ціну — їх буде скасовано, перевізники отримають сповіщення, а вантаж розішлеться заново.
+          </p>
+        )}
+        {editId && !editLoaded && <p className="mb-6 text-zinc-400">Завантажуємо вантаж…</p>}
+
+        {aiEnabled && !editId && (
           <div className="mb-8 p-5 rounded-2xl border border-blue-500/40 bg-blue-600/10">
             <p className="text-white font-bold mb-1">🤖 ШІ-диспетчер</p>
             <p className="text-zinc-400 text-sm mb-3">
@@ -401,7 +445,7 @@ export default function CreateCargoPage() {
           {error && <p className="text-red-500 text-center">{error}</p>}
 
           <button type="submit" disabled={sending} className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold py-4 rounded-xl transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)]">
-            {sending ? "Публікуємо..." : "Опублікувати вантаж"}
+            {sending ? (editId ? "Зберігаємо..." : "Публікуємо...") : editId ? "Зберегти зміни" : "Опублікувати вантаж"}
           </button>
         </form>
       </div>

@@ -102,6 +102,9 @@ export function Navbar() {
               </span>
             </Link>
             
+            <Link href="/uk/dashboard/settings" title="Налаштування профілю" aria-label="Налаштування профілю" className="text-lg leading-none text-gray-300 hover:text-white transition">
+              ⚙️
+            </Link>
             <button 
               onClick={() => signOut({ callbackUrl: '/uk' })}
               className="px-3 py-1.5 md:px-4 md:py-2 text-sm md:text-base bg-red-500/20 text-red-400 border border-red-500/50 rounded-lg hover:bg-red-500/40 transition"
