@@ -10,11 +10,10 @@ import { EmailVerifyBanner } from '../../components/EmailVerifyBanner';
 import { AiHelpWidget } from '../../components/AiHelpWidget';
 import { ServiceWorker } from '../../components/InstallApp';
 import Link from 'next/link';
-import { Unbounded, Manrope } from 'next/font/google';
 
 // Unbounded — український шрифт для заголовків; Manrope — для тексту. Обидва з кирилицею.
-const display = Unbounded({ subsets: ['latin', 'cyrillic'], weight: ['500', '700', '900'], variable: '--font-display', display: 'swap' });
-const body = Manrope({ subsets: ['latin', 'cyrillic'], weight: ['400', '500', '600', '700', '800'], variable: '--font-body', display: 'swap' });
+// Шрифти підвантажує браузер: збірка на Vercel більше не залежить від того, чи відповів Google Fonts
+const FONTS_CSS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;700;900&display=swap";
 
 const SITE_URL = (process.env.APP_URL || "https://logistics-ai-w5md.vercel.app").replace(/\/$/, "");
 const DESCRIPTION = "Українська вантажна біржа, яка працює на водія: ШІ-диспетчер сам підбирає вантажі, а вони приходять у Telegram.";
@@ -54,7 +53,12 @@ export default async function RootLayout(props: {
   const messages = await getMessages();
 
   return (
-    <html lang={locale} className={`${display.variable} ${body.variable}`}>
+    <html lang={locale}>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href={FONTS_CSS} />
+      </head>
       <body className="font-body">
         <Providers>
           <NextIntlClientProvider messages={messages}>
