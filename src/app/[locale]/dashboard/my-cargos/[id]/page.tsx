@@ -91,6 +91,11 @@ export default function CargoDetailsPage() {
               {cargo.fromLat == null && " Координати місця завантаження не знайдено, тому машини шукаємо по всій Україні."}
             </div>
           )}
+          {cargo.status === "PUBLISHED" && !cargo.order && (
+            <Link href={`/uk/dashboard/create-cargo?edit=${cargo.id}`} className="inline-block mt-3 px-4 py-2 rounded-lg border border-zinc-600 text-zinc-200 hover:bg-zinc-800 text-sm font-bold">
+              ✏️ Редагувати вантаж
+            </Link>
+          )}
           {cargo.status === "PUBLISHED" && <PriceAdvice cargoId={cargo.id} />}
           {cargo.order && (
             <Link href={`/uk/dashboard/my-orders/${cargo.order.id}`} className="inline-block mt-3 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-xl">

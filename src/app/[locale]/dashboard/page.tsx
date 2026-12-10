@@ -52,9 +52,14 @@ export default function DashboardPage() {
     <div className="relative min-h-screen bg-zinc-950 pt-28 px-4 pb-10">
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center gap-4 mb-8">
-          <h1 className="text-4xl font-bold text-white">
-            Вітаємо, {session?.user?.name}!
-          </h1>
+          <div>
+            <h1 className="text-4xl font-bold text-white">
+              Вітаємо, {session?.user?.name}!
+            </h1>
+            <Link href="/uk/dashboard/settings" className="inline-block mt-2 text-sm text-zinc-400 hover:text-white">
+              ⚙️ Налаштування профілю
+            </Link>
+          </div>
           {!isCustomer && (
             <div className="flex flex-col items-start gap-2">
               <button 
