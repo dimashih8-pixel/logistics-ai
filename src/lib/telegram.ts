@@ -90,11 +90,17 @@ export async function sendMessage(chatId: string, html: string, buttons?: Button
 }
 
 /** Повідомлення одному користувачу сайту, якщо він підключив Telegram */
-export async function notifyUser(userId: string, html: string, buttons?: Button[][]) {
+export async function notifyUser(userId: string, html: string, buttons?: Button[][], kind: "cargo" | "offer" | "price" | "system" = "system") {
   if (!telegramConfigured()) return;
   await ensureTelegramSchema();
   const link = await prisma.telegramLink.findUnique({ where: { userId } });
   if (!link) return;
+  if (kind !== "system") {
+    // Користувач міг вимкнути цей тип сповіщень або увімкнути тихі години
+    const { getPrefs, allowed } = await import("./notifPrefs");
+    const prefs = (await getPrefs([userId])).get(userId)!;
+    if (!allowed(prefs, kind)) return;
+  }
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { isBlocked: true } });
   if (!u || u.isBlocked) return;
   await sendMessage(link.chatId, html, buttons);
@@ -128,7 +134,12 @@ export async function telegramNewCargos(
     ]);
     const risky = await riskSet(cargos.map((c) => c.id));
     const isBlocked = new Set(blocked.map((b) => b.id));
-    const chatOf = new Map(links.filter((l) => !isBlocked.has(l.userId)).map((l) => [l.userId, l.chatId]));
+    // Налаштування сповіщень: вимкнені нові вантажі або тихі години — не надсилаємо (на сайті вантаж усе одно видно)
+    const { getPrefs, allowed } = await import("./notifPrefs");
+    const prefs = await getPrefs(links.map((l) => l.userId));
+    const chatOf = new Map(
+      links.filter((l) => !isBlocked.has(l.userId) && allowed(prefs.get(l.userId)!, "cargo")).map((l) => [l.userId, l.chatId])
+    );
     const cargoOf = new Map(cargos.map((c) => [c.id, c]));
 
     // Вагові рамки на маршруті — по одному разу на вантаж (лінія маршруту кешується)

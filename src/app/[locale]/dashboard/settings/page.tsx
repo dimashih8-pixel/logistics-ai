@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
 import { InstallAppSettings } from "../../../../components/InstallApp";
+import { NotificationSettings } from "../../../../components/NotificationSettings";
 
 const input = "w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 outline-none focus:border-blue-500";
 const card = "bg-zinc-900 border border-zinc-800 rounded-2xl p-6 mb-6";
@@ -106,6 +107,7 @@ export default function SettingsPage() {
           {msg.password && <p className="mt-3 text-sm">{msg.password}</p>}
         </form>
 
+        <NotificationSettings role={me.role} />
         <InstallAppSettings />
 
         <div className={`${card} border-red-900/60`}>

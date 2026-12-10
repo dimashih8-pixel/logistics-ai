@@ -68,7 +68,8 @@ export async function createOffer(
   await notifyUser(
     cargo.customerId,
     `💬 <b>${existing ? "Оновлена пропозиція" : "Нова пропозиція"}</b>\n${esc(cargo.fromCity)} → ${esc(cargo.toCity)}\n💰 <b>${price.toLocaleString("uk-UA")} грн</b>${km}`,
-    [[{ text: "Переглянути пропозиції", url: `${appUrl()}/uk/dashboard/my-cargos/${cargoId}` }]]
+    [[{ text: "Переглянути пропозиції", url: `${appUrl()}/uk/dashboard/my-cargos/${cargoId}` }]],
+    "offer"
   ).catch((e) => console.error("Telegram замовнику:", e));
 
   return { ok: true, offer, updated: Boolean(existing) };

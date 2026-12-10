@@ -30,9 +30,15 @@ export async function sendPriceHints() {
     (await prisma.appSetting.findMany({ where: { key: { in: cargos.map((c) => `pricehint:${c.id}`) } }, select: { key: true } })).map((r) => r.key)
   );
 
+  const { getPrefs, allowed, isQuietNow } = await import("./notifPrefs");
+  const prefs = await getPrefs([...new Set(cargos.map((c) => c.customerId))]);
+
   for (const c of cargos) {
     const key = `pricehint:${c.id}`;
     if (sent.has(key)) continue;
+    // Тихі години — не позначаємо як надіслане, порада прийде вранці
+    const p = prefs.get(c.customerId)!;
+    if (!allowed(p, "price") && p.price && isQuietNow(p)) continue;
     await prisma.appSetting.create({ data: { key, value: new Date().toISOString() } }).catch(() => {});
     const a = await priceAdvice(c).catch(() => null);
     if (!a) continue;
@@ -44,7 +50,8 @@ export async function sendPriceHints() {
       [
         [{ text: `⬆️ Підняти до ${a.suggested.toLocaleString("uk-UA")} грн`, callback_data: `p:${c.id}:${a.suggested}` }],
         [{ text: "🔗 Відкрити вантаж", url: `${appUrl()}/uk/dashboard/my-cargos/${c.id}` }],
-      ]
+      ],
+      "price"
     ).catch(() => {});
   }
 }
