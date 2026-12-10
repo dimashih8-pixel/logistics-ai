@@ -424,6 +424,22 @@ model VerificationRequest {
   updatedAt  DateTime @default(now())
 }
 
+// Документи замовлення: договір, ТТН/CMR, рахунок, акт... (файл зберігається в базі)
+// Таблиця створюється автоматично (src/lib/orderDocs.ts → ensureDocsSchema).
+model OrderDocument {
+  id         String   @id @default(cuid())
+  orderId    String
+  uploaderId String
+  kind       String   // CONTRACT | TTN | CMR | INVOICE | ACT | POWER | OTHER
+  name       String
+  mime       String
+  size       Int
+  data       Bytes
+  createdAt  DateTime @default(now())
+
+  @@index([orderId])
+}
+
 // Прості налаштування сайту "ключ — значення" (напр. чат для сповіщень про помилки).
 // Таблиця створюється автоматично (src/lib/telegram.ts → ensureTelegramSchema).
 model AppSetting {

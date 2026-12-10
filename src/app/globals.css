@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --font-display: "Unbounded";
+  --font-body: "Manrope";
+}
+
 /* @keyframes drive-in {
   0% { transform: translateX(100vw); }
   100% { transform: translateX(0); }
