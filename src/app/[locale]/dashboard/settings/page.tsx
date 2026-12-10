@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
 
 const input = "w-full p-3 bg-zinc-800 text-white rounded-xl border border-zinc-700 outline-none focus:border-blue-500";
@@ -22,6 +22,7 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState("");
   const [delOpen, setDelOpen] = useState(false);
   const [delPassword, setDelPassword] = useState("");
+  const { update } = useSession();
 
   useEffect(() => {
     fetch("/api/me")
@@ -44,6 +45,8 @@ export default function SettingsPage() {
     const r = await call("PATCH", { action: "profile", ...profile });
     setBusy("");
     setMsg({ profile: r.ok ? "✅ Збережено" : `⚠️ ${errorText(r.data, "Не вдалося зберегти")}` });
+    // Нове ім'я одразу у верхньому меню і в кабінеті
+    if (r.ok) await update().catch(() => {});
   };
 
   const changePassword = async (e: React.FormEvent) => {
