@@ -6,6 +6,7 @@ import { GpsCard } from "../../../components/GpsCard";
 import { TelegramCard } from "../../../components/TelegramCard";
 import { VerificationCard } from "../../../components/VerificationCard";
 import { MyStats } from "../../../components/MyStats";
+import { InstallAppBar } from "../../../components/InstallApp";
 import BackgroundVideo from "../../../components/BackgroundVideo";
 
 export default function DashboardPage() {
@@ -77,6 +78,7 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
+        <InstallAppBar />
         <MyStats />
         <TelegramCard isCustomer={isCustomer} />
         <VerificationCard />

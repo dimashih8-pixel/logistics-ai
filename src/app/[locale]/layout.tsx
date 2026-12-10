@@ -8,6 +8,7 @@ import { notFound } from 'next/navigation';
 import { isLocale } from '../../i18n/routing';
 import { EmailVerifyBanner } from '../../components/EmailVerifyBanner';
 import { AiHelpWidget } from '../../components/AiHelpWidget';
+import { ServiceWorker } from '../../components/InstallApp';
 import Link from 'next/link';
 import { Unbounded, Manrope } from 'next/font/google';
 
@@ -32,7 +33,11 @@ export const metadata: Metadata = {
     images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "LOGISTICS AI — вантажна біржа" }],
   },
   twitter: { card: "summary_large_image", images: ["/og.jpg"] },
+  // iPhone: «На екран Додому» відкриває сайт на весь екран
+  appleWebApp: { capable: true, title: "Logistics AI", statusBarStyle: "black-translucent" },
 };
+
+export const viewport = { themeColor: "#0b0f17" };
 
 export default async function RootLayout(props: {
   children: React.ReactNode;
@@ -56,6 +61,7 @@ export default async function RootLayout(props: {
            <Navbar /> {props.children}
            <EmailVerifyBanner />
            <AiHelpWidget />
+           <ServiceWorker />
            <footer className="relative z-10 bg-zinc-950 border-t border-zinc-900 text-zinc-500 text-xs pt-6 pb-28 px-4 text-center flex flex-wrap justify-center gap-x-4 gap-y-2">
              <span>© {new Date().getFullYear()} LOGISTICS AI</span>
              <Link href="/uk/how-it-works" className="hover:text-white underline">Як це працює</Link>
