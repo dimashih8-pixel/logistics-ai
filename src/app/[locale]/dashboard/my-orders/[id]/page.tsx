@@ -10,6 +10,7 @@ import { IncidentBlock } from "../../../../../components/IncidentBlock";
 import { tons } from "../../../../../lib/labels";
 import { RiskBadge } from "../../../../../components/RiskBadge";
 import { RouteMap } from "../../../../../components/RouteMap";
+import { OrderDocuments } from "../../../../../components/OrderDocuments";
 
 const STAGE_SHORT: Record<string, string> = {
   PUBLISHED: "Опубліковано",
@@ -205,7 +206,7 @@ export default function OrderDetailsPage() {
               {order.waitCharge > 0 && <span className="text-zinc-400"> + простій {order.waitCharge} грн = <span className="text-green-400 font-bold">{order.finalPrice + order.waitCharge} грн</span></span>}
             </p>
             {c.mode === "DOCUMENTS" && (
-              <p className="text-yellow-400 text-sm">Оформлення з документами. Завантаження документів з'явиться на етапі «Документи».</p>
+              <p className="text-yellow-400 text-sm">Оформлення з документами — договір, ТТН, рахунок і акт додавайте в блоці «📄 Документи» нижче.</p>
             )}
           </div>
 
@@ -238,6 +239,9 @@ export default function OrderDetailsPage() {
 
         {/* Простій на завантаженні / розвантаженні */}
         {isConfirmedStage(order.status) && <DowntimeBlock order={order} isCarrier={isCarrier} onChanged={loadOrder} />}
+
+        {/* Документи замовлення */}
+        {session?.user?.id && <OrderDocuments order={order} myId={session.user.id} />}
 
         {/* Відгуки — після завершення */}
         {session?.user?.id && <OrderReviews order={order} myId={session.user.id} onChanged={loadOrder} />}
