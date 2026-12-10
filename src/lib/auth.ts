@@ -116,6 +116,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (dbUser) {
           token.isOnline = dbUser.isOnline;
           token.role = dbUser.role;
+          token.name = dbUser.name; // ім'я могли змінити в налаштуваннях профілю
         }
       }
 
@@ -124,6 +125,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async session({ session, token }: any) {
       if (session.user) {
         session.user.role = token.role;
+        if (token.name) session.user.name = token.name;
         session.user.id = token.id;
         session.user.isOnline = token.isOnline;
         session.user.iat = token.iat; // час входу — для скасування старих сесій після зміни пароля
