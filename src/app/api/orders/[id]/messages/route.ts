@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit, clientIp } from "../../../../../lib/rateLimit";
 import { prisma } from "../../../../../lib/db";
 import {
   getCurrentUser, unauthorized, notFound, conflict, validationError, serverError,
@@ -50,6 +51,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   try {
     const user = await getCurrentUser();
     if (!user) return unauthorized();
+    const limited = await limit(`msg:${user.id}`, 60, 600, "Забагато повідомлень. Зачекайте хвилину.");
+    if (limited) return limited;
 
     const { id } = await params;
     const order = await loadOrderForUser(id, user.id);

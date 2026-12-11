@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit, clientIp } from "../../../../lib/rateLimit";
 import { prisma } from "../../../../lib/db";
 import { validationError, serverError } from "../../../../lib/api";
 import { emailOnlySchema } from "../../../../lib/validation";
@@ -11,6 +12,8 @@ import { sendEmail, resetPasswordLetter, appUrl, emailConfigured } from "../../.
  */
 export async function POST(req: Request) {
   try {
+    const limited = await limit(`forgot:${clientIp(req)}`, 5, 900);
+    if (limited) return limited;
     const parsed = emailOnlySchema.safeParse(await req.json());
     if (!parsed.success) return validationError(parsed.error);
 

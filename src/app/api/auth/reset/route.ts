@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit, clientIp } from "../../../../lib/rateLimit";
 import bcrypt from "bcryptjs";
 import { prisma } from "../../../../lib/db";
 import { badRequest, validationError, serverError } from "../../../../lib/api";
@@ -8,6 +9,8 @@ import { consumeToken } from "../../../../lib/tokens";
 // Новий пароль за посиланням з листа. Старі сесії на всіх пристроях після цього не діють.
 export async function POST(req: Request) {
   try {
+    const limited = await limit(`reset:${clientIp(req)}`, 10, 900);
+    if (limited) return limited;
     const parsed = resetPasswordSchema.safeParse(await req.json());
     if (!parsed.success) return validationError(parsed.error);
 

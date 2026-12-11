@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit, clientIp } from "../../../../lib/rateLimit";
 import { prisma } from "../../../../lib/db";
 import { getCurrentUser, unauthorized, conflict, serverError } from "../../../../lib/api";
 import { createToken, sentRecently } from "../../../../lib/tokens";
@@ -9,6 +10,8 @@ export async function POST(req: Request) {
   try {
     const me = await getCurrentUser();
     if (!me) return unauthorized();
+    const limited = await limit(`resend:${me.id}`, 5, 3600, "Забагато листів. Спробуйте за годину.");
+    if (limited) return limited;
 
     const user = await prisma.user.findUnique({ where: { id: me.id }, select: { id: true, email: true, name: true, emailVerified: true } });
     if (!user) return unauthorized();

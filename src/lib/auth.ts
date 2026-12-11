@@ -7,6 +7,9 @@ class LockedError extends CredentialsSignin {
 class BlockedError extends CredentialsSignin {
   code = "blocked";
 }
+class RateLimitedError extends CredentialsSignin {
+  code = "ratelimit";
+}
 
 let dummyHash: string | undefined;
 const MAX_FAILED = 5;
@@ -15,6 +18,7 @@ import Credentials from "next-auth/providers/credentials";
 import { prisma } from "./db";
 import bcrypt from "bcryptjs";
 import { typoVariants } from "./emailTypos";
+import { isLimited, clientIp } from "./rateLimit";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
@@ -24,7 +28,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
+        // Захист від перебору з однієї мережі по різних акаунтах: до 20 спроб за 15 хвилин
+        if (request && (await isLimited(`login:${clientIp(request)}`, 20, 900))) throw new RateLimitedError();
         const email = typeof credentials?.email === "string" ? credentials.email.trim() : "";
         const password = typeof credentials?.password === "string" ? credentials.password : "";
         if (!email || !password) return null;

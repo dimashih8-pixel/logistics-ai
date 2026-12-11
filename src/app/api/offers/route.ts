@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit, clientIp } from "../../../lib/rateLimit";
 import { prisma } from "../../../lib/db";
 import {
   getCurrentUser, unauthorized, forbidden, notFound, badRequest, conflict,
@@ -104,6 +105,8 @@ export async function POST(req: Request) {
     const user = await getCurrentUser();
     if (!user) return unauthorized();
     if (user.role !== "CARRIER") return forbidden("Пропозиції можуть надсилати лише перевізники");
+    const limited = await limit(`offer:${user.id}`, 40, 3600, "Забагато пропозицій за годину. Зачекайте трохи.");
+    if (limited) return limited;
     const notVerified = await requireVerifiedEmail(user.id);
     if (notVerified) return notVerified;
 

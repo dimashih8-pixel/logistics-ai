@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit, clientIp } from "../../../lib/rateLimit";
 import { prisma } from "../../../lib/db";
 import {
   getCurrentUser, unauthorized, notFound, badRequest, conflict, validationError, serverError,
@@ -31,6 +32,8 @@ export async function POST(req: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) return unauthorized();
+    const limited = await limit(`complaint:${user.id}`, 10, 3600);
+    if (limited) return limited;
 
     const parsed = complaintSchema.safeParse(await req.json());
     if (!parsed.success) return validationError(parsed.error);
