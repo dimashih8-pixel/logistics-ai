@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit, clientIp } from "../../../lib/rateLimit";
 import { prisma } from "../../../lib/db";
 import bcrypt from "bcryptjs";
 import { badRequest, validationError, serverError } from "../../../lib/api";
@@ -9,6 +10,8 @@ import { sendEmail, verifyEmailLetter, appUrl } from "../../../lib/email";
 
 export async function POST(req: Request) {
   try {
+    const limited = await limit(`register:${clientIp(req)}`, 5, 3600, "Забагато реєстрацій з цієї мережі. Спробуйте за годину.");
+    if (limited) return limited;
     const parsed = registerSchema.safeParse(await req.json());
     if (!parsed.success) return validationError(parsed.error);
     const { email, password, name, phone, role } = parsed.data;
