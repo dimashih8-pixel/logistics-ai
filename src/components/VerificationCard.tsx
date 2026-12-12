@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { isValidEdrpou, isValidRnokpp } from "../lib/taxCodes";
 
 type Req = { kind: string; code: string; legalName: string; status: string; adminNote: string | null } | null;
 
@@ -88,6 +89,16 @@ export function VerificationCard() {
             value={form.code}
             onChange={(e) => setForm({ ...form, code: e.target.value })}
           />
+          {(() => {
+            // Підказка одразу, щойно введено всі цифри: контрольна цифра не сходиться — описка
+            const digits = form.code.replace(/\D/g, "");
+            const company = form.kind === "COMPANY";
+            if (digits.length !== (company ? 8 : 10)) return null;
+            const ok = company ? isValidEdrpou(digits) : isValidRnokpp(digits);
+            return ok ? null : (
+              <p className="text-red-400 text-sm">⚠️ Такого {company ? "коду ЄДРПОУ" : "ІПН"} не існує — перевірте, чи немає описки.</p>
+            );
+          })()}
           <input
             className={input}
             required

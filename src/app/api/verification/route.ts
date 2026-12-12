@@ -4,6 +4,7 @@ import { getCurrentUser, unauthorized, badRequest, serverError } from "../../../
 import { ensureTelegramSchema } from "../../../lib/telegram";
 import { getAlertsChat } from "../../../lib/alerts";
 import { sendMessage, esc } from "../../../lib/telegram";
+import { isValidEdrpou, isValidRnokpp } from "../../../lib/taxCodes";
 
 const KINDS: Record<string, string> = { FOP: "ФОП", COMPANY: "Компанія (ТОВ тощо)", PERSON: "Фізособа" };
 
@@ -40,6 +41,9 @@ export async function POST(req: Request) {
     if (!KINDS[kind]) return badRequest("Оберіть, хто ви: ФОП, компанія чи фізособа");
     if (kind === "COMPANY" && code.length !== 8) return badRequest("Код ЄДРПОУ — 8 цифр");
     if (kind !== "COMPANY" && code.length !== 10) return badRequest("ІПН (РНОКПП) — 10 цифр");
+    // Контрольна цифра: вигаданий код або описка — одразу відмова, адміністратору не йде
+    if (kind === "COMPANY" && !isValidEdrpou(code)) return badRequest("Такого коду ЄДРПОУ не існує — перевірте, чи немає описки");
+    if (kind !== "COMPANY" && !isValidRnokpp(code)) return badRequest("Такого ІПН (РНОКПП) не існує — перевірте, чи немає описки");
     if (legalName.length < 3) return badRequest(kind === "COMPANY" ? "Вкажіть назву компанії" : "Вкажіть ПІБ");
 
     const u = await prisma.user.findUnique({ where: { id: user.id }, select: { isVerified: true } });
