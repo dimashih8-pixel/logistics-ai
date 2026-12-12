@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
+import { PhoneInput } from "../../../../components/PhoneInput";
 import { InstallAppSettings } from "../../../../components/InstallApp";
 import { NotificationSettings } from "../../../../components/NotificationSettings";
 
@@ -84,7 +85,7 @@ export default function SettingsPage() {
           <label className="block text-zinc-400 text-sm mb-1">Ім'я або назва компанії</label>
           <input className={input} value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} required maxLength={100} />
           <label className="block text-zinc-400 text-sm mb-1 mt-4">Телефон</label>
-          <input className={input} type="tel" inputMode="tel" placeholder="+380…" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} />
+          <PhoneInput className={input} value={profile.phone || ""} onChange={(phone) => setProfile({ ...profile, phone })} />
           <p className="text-zinc-500 text-xs mt-1">Інша сторона бачить телефон лише після підтвердження замовлення.</p>
           <label className="block text-zinc-400 text-sm mb-1 mt-4">Email</label>
           <input className={`${input} opacity-60`} value={me.email} disabled />

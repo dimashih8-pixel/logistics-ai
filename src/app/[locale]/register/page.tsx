@@ -3,6 +3,7 @@ import { useState } from "react";
 import { suggestEmailFix } from "../../../lib/emailTypos";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { PhoneInput } from "../../../components/PhoneInput";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -77,7 +78,7 @@ export default function RegisterPage() {
               ?
             </p>
           )}
-          <input type="tel" placeholder="Телефон" onChange={(e) => setFormData({...formData, phone: e.target.value})} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
+          <PhoneInput value={formData.phone} onChange={(phone) => setFormData({ ...formData, phone })} className="w-full bg-gray-700 rounded-lg focus-within:ring-2 focus-within:ring-blue-500" />
           <input type="password" placeholder="Пароль" required autoComplete="new-password" onChange={(e) => setFormData({...formData, password: e.target.value})} className="w-full p-3 bg-gray-700 text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
           <p className="text-gray-400 text-xs -mt-2">Щонайменше 8 символів, літери і цифри.</p>
 
