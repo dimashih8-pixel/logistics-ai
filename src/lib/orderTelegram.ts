@@ -48,10 +48,10 @@ export async function notifyOrderEvent(orderId: string, event: string, actorId: 
         o.carrierId,
         `✅ <b>Замовлення підтверджено</b>\n${route}\n📅 Завантаження ${o.cargo.loadingDate.toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv" })}` +
           `${o.cargo.fromAddress ? `\n📍 ${esc(o.cargo.fromAddress)}` : ""}` +
-          `\n👤 ${esc(o.customer.name)}${contact ? ` · ${esc(contact)}` : ""}\n\nВідмічайте етапи кнопками — замовник бачитиме все одразу.` +
-          `\n📍 Порада: увімкніть трансляцію геопозиції в цьому чаті (📎 → Геопозиція → Транслювати) — замовник бачитиме машину, а я нагадаю відпочити, якщо довго за кермом.`,
+          `\n👤 ${esc(o.customer.name)}${contact ? ` · ${esc(contact)}` : ""}\n\nВідмічайте етапи кнопками — замовник бачитиме все одразу.`,
         actionButtons(o, "carrier")
       );
+      await gpsTipOnce(o.carrierId);
       await notifyUser(o.customerId, `✅ <b>Перевізник підтвердив замовлення</b>\n${route}\n🚚 ${esc(o.carrier.name)}${o.carrier.phone ? ` · ${esc(o.carrier.phone)}` : ""}`, [
         [{ text: "🔗 Відкрити замовлення", url: `${appUrl()}/uk/dashboard/my-orders/${o.id}` }],
       ]);
@@ -90,6 +90,23 @@ export async function notifyOrderEvent(orderId: string, event: string, actorId: 
   } catch (e) {
     console.error("Telegram: панель рейсу", e);
   }
+}
+
+/**
+ * Порада про трансляцію геопозиції — один раз за весь час, після першого підтвердженого рейсу.
+ * Позначка «вже надсилали» — в AppSetting (ключ gpsTip:<userId>).
+ */
+async function gpsTipOnce(userId: string) {
+  const key = `gpsTip:${userId}`;
+  const seen = await prisma.appSetting.findUnique({ where: { key } });
+  if (seen) return;
+  await prisma.appSetting.create({ data: { key, value: new Date().toISOString() } }).catch(() => null);
+  await notifyUser(
+    userId,
+    `📍 <b>Увімкніть трансляцію геопозиції</b> — і першими отримуйте замовлення поблизу.\n` +
+      `Замовник бачить, де вантаж, а бот нагадає про перерву, коли ви довго за кермом. Вимкнути можна будь-коли.\n\n` +
+      `Як: 📎 → <b>Геопозиція</b> → <b>Транслювати геопозицію</b> (наприклад, на 8 годин).`
+  );
 }
 
 /** Кнопки оцінки 1–5 ⭐ (r:<orderId>:<оцінка>). Не питаємо, якщо відгук уже є */
