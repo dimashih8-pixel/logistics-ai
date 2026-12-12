@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   const hook = await tg("setWebhook", {
     url,
     secret_token: process.env.TELEGRAM_WEBHOOK_SECRET,
-    allowed_updates: ["message", "callback_query"],
+    allowed_updates: ["message", "edited_message", "callback_query"],
     drop_pending_updates: true,
   });
   await tg("setMyCommands", {

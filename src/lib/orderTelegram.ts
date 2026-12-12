@@ -48,7 +48,8 @@ export async function notifyOrderEvent(orderId: string, event: string, actorId: 
         o.carrierId,
         `✅ <b>Замовлення підтверджено</b>\n${route}\n📅 Завантаження ${o.cargo.loadingDate.toLocaleDateString("uk-UA", { timeZone: "Europe/Kyiv" })}` +
           `${o.cargo.fromAddress ? `\n📍 ${esc(o.cargo.fromAddress)}` : ""}` +
-          `\n👤 ${esc(o.customer.name)}${contact ? ` · ${esc(contact)}` : ""}\n\nВідмічайте етапи кнопками — замовник бачитиме все одразу.`,
+          `\n👤 ${esc(o.customer.name)}${contact ? ` · ${esc(contact)}` : ""}\n\nВідмічайте етапи кнопками — замовник бачитиме все одразу.` +
+          `\n📍 Порада: увімкніть трансляцію геопозиції в цьому чаті (📎 → Геопозиція → Транслювати) — замовник бачитиме машину, а я нагадаю відпочити, якщо довго за кермом.`,
         actionButtons(o, "carrier")
       );
       await notifyUser(o.customerId, `✅ <b>Перевізник підтвердив замовлення</b>\n${route}\n🚚 ${esc(o.carrier.name)}${o.carrier.phone ? ` · ${esc(o.carrier.phone)}` : ""}`, [
