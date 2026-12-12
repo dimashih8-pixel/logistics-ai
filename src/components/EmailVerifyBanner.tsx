@@ -31,7 +31,7 @@ export function EmailVerifyBanner() {
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-2xl bg-yellow-500/10 border border-yellow-500/40 backdrop-blur rounded-xl p-3 text-sm text-yellow-200 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
       <span>
-        📧 Підтвердіть email <b>{status.email}</b> — посилання в листі від LOGISTICS AI.
+        📧 Підтвердіть email <b>{status.email}</b> — посилання в листі від HAUVIX.
         {note && <span className="block text-yellow-100 mt-1">{note}</span>}
       </span>
       <button disabled={busy} onClick={resend} className="shrink-0 px-3 py-1.5 rounded-lg bg-yellow-500 text-black font-bold disabled:opacity-50">

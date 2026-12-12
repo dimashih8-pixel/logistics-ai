@@ -30,7 +30,7 @@ export function BotDemo() {
       <div className="flex items-center gap-3 px-4 py-3 bg-[#1f2c3a] border-b border-black/30">
         <img src="/icon.png" alt="" className="w-9 h-9 rounded-full object-cover" />
         <div>
-          <p className="text-white text-sm font-bold leading-tight">LOGISTICS AI</p>
+          <p className="text-white text-sm font-bold leading-tight">HAUVIX</p>
           <p className="text-sky-300/80 text-xs">бот</p>
         </div>
       </div>

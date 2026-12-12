@@ -5,7 +5,7 @@
  * Змінні середовища:
  *   BREVO_API_KEY    — ключ API (Brevo -> SMTP & API -> API Keys)
  *   EMAIL_FROM       — адреса відправника, підтверджена в Brevo (Senders)
- *   EMAIL_FROM_NAME  — ім'я відправника (необов'язково, за замовчуванням "LOGISTICS AI")
+ *   EMAIL_FROM_NAME  — ім'я відправника (необов'язково, за замовчуванням "HAUVIX")
  *   APP_URL          — адреса сайту для посилань у листах, напр. https://logistics-ai-w5md.vercel.app
  *
  * Якщо ключа немає — лист не надсилається (і сайт чесно про це каже), а посилання пишеться в лог
@@ -30,7 +30,7 @@ export async function sendEmail(to: string, subject: string, html: string, text:
       method: "POST",
       headers: { "api-key": process.env.BREVO_API_KEY!, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        sender: { email: process.env.EMAIL_FROM, name: process.env.EMAIL_FROM_NAME || "LOGISTICS AI" },
+        sender: { email: process.env.EMAIL_FROM, name: process.env.EMAIL_FROM_NAME || "HAUVIX" },
         to: [{ email: to }],
         subject,
         htmlContent: html,
@@ -55,7 +55,7 @@ function layout(title: string, body: string, buttonText: string, link: string, f
   return `<!doctype html><html lang="uk"><body style="margin:0;background:#f4f4f5;font-family:Arial,sans-serif">
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px">
 <table width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;padding:28px">
-<tr><td style="font-size:20px;font-weight:bold;color:#111">LOGISTICS <span style="color:#2563eb">AI</span></td></tr>
+<tr><td style="font-size:20px;font-weight:bold;color:#111">HAU<span style="color:#2563eb">VIX</span></td></tr>
 <tr><td style="padding-top:16px;font-size:18px;font-weight:bold;color:#111">${escape(title)}</td></tr>
 <tr><td style="padding-top:8px;font-size:15px;color:#333;line-height:1.5">${body}</td></tr>
 <tr><td style="padding:24px 0"><a href="${link}" style="background:#2563eb;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;display:inline-block">${escape(buttonText)}</a></td></tr>
@@ -64,20 +64,20 @@ function layout(title: string, body: string, buttonText: string, link: string, f
 }
 
 export function verifyEmailLetter(name: string, link: string) {
-  const subject = "Підтвердіть email — LOGISTICS AI";
+  const subject = "Підтвердіть email — HAUVIX";
   const html = layout(
     `Вітаємо, ${name}!`,
     "Щоб завершити реєстрацію, підтвердіть, що ця адреса належить вам.",
     "Підтвердити email",
     link,
-    "Посилання діє 24 години. Якщо ви не реєструвалися на LOGISTICS AI — просто проігноруйте цей лист."
+    "Посилання діє 24 години. Якщо ви не реєструвалися на HAUVIX — просто проігноруйте цей лист."
   );
   const text = `Вітаємо, ${name}! Підтвердіть email: ${link}\nПосилання діє 24 години.`;
   return { subject, html, text };
 }
 
 export function resetPasswordLetter(name: string, link: string) {
-  const subject = "Відновлення пароля — LOGISTICS AI";
+  const subject = "Відновлення пароля — HAUVIX";
   const html = layout(
     "Відновлення пароля",
     `${escape(name)}, ви (або хтось інший) запросили зміну пароля. Натисніть кнопку, щоб встановити новий.`,

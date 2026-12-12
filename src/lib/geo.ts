@@ -75,7 +75,7 @@ async function geocodeOSM(query: string): Promise<GeocodeResult & { label?: stri
     encodeURIComponent(query);
   const contact = process.env.GEOCODER_EMAIL ? ` (${process.env.GEOCODER_EMAIL})` : "";
   const res = await fetchWithTimeout(url, {
-    headers: { "User-Agent": `LogisticsAI/1.0 (logistics-ai on Vercel)${contact}`, Referer: "https://logistics-ai.vercel.app" },
+    headers: { "User-Agent": `Hauvix/1.0 (hauvix on Vercel)${contact}`, Referer: "https://logistics-ai.vercel.app" },
   });
   if (!res.ok) return { point: null, error: `OpenStreetMap відповів ${res.status}` };
   const data = await res.json();
@@ -146,7 +146,7 @@ export async function reverseGeocode(p: Point): Promise<string | null> {
     }
     if (!name) {
       const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=uk&lat=${p.lat}&lon=${p.lng}`;
-      const res = await fetchWithTimeout(url, { headers: { "User-Agent": "LogisticsAI/1.0 (logistics-ai on Vercel)" } });
+      const res = await fetchWithTimeout(url, { headers: { "User-Agent": "Hauvix/1.0 (hauvix on Vercel)" } });
       if (res.ok) {
         const a = (await res.json())?.address;
         name = a?.city || a?.town || a?.village || a?.municipality || a?.county || null;
@@ -249,7 +249,7 @@ export async function cityNameUk(p: Point): Promise<string | null> {
     }
     if (!name) {
       const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=uk&lat=${p.lat}&lon=${p.lng}`;
-      const res = await fetchWithTimeout(url, { headers: { "User-Agent": "LogisticsAI/1.0 (logistics-ai on Vercel)" } });
+      const res = await fetchWithTimeout(url, { headers: { "User-Agent": "Hauvix/1.0 (hauvix on Vercel)" } });
       if (res.ok) {
         const a = (await res.json())?.address;
         name = a?.city || a?.town || a?.village || a?.hamlet || null;
@@ -284,7 +284,7 @@ export async function oblastOf(p: Point): Promise<string | null> {
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=5&accept-language=uk&lat=${p.lat}&lon=${p.lng}`;
     const email = process.env.GEOCODER_EMAIL ? ` (${process.env.GEOCODER_EMAIL})` : "";
-    const res = await fetchWithTimeout(url, { headers: { "User-Agent": `LogisticsAI/1.0 (logistics-ai on Vercel)${email}` } });
+    const res = await fetchWithTimeout(url, { headers: { "User-Agent": `Hauvix/1.0 (hauvix on Vercel)${email}` } });
     if (res.ok) {
       const a = (await res.json())?.address;
       const state: string | undefined = a?.state || a?.region;

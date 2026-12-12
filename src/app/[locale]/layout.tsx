@@ -20,20 +20,20 @@ const DESCRIPTION = "Українська вантажна біржа, яка п
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "LOGISTICS AI — вантажна біржа",
+  title: "HAUVIX — вантажна біржа",
   description: DESCRIPTION,
   // Картка посилання в Telegram, Viber, Facebook
   openGraph: {
     type: "website",
-    siteName: "LOGISTICS AI",
-    title: "LOGISTICS AI — вантажна біржа, яка працює на водія",
+    siteName: "HAUVIX",
+    title: "HAUVIX — вантажна біржа, яка працює на водія",
     description: DESCRIPTION,
     locale: "uk_UA",
-    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "LOGISTICS AI — вантажна біржа" }],
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "HAUVIX — вантажна біржа" }],
   },
   twitter: { card: "summary_large_image", images: ["/og.jpg"] },
   // iPhone: «На екран Додому» відкриває сайт на весь екран
-  appleWebApp: { capable: true, title: "Logistics AI", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Hauvix", statusBarStyle: "black-translucent" },
 };
 
 export const viewport = { themeColor: "#0b0f17" };
@@ -67,7 +67,7 @@ export default async function RootLayout(props: {
            <AiHelpWidget />
            <ServiceWorker />
            <footer className="relative z-10 bg-zinc-950 border-t border-zinc-900 text-zinc-500 text-xs pt-6 pb-28 px-4 text-center flex flex-wrap justify-center gap-x-4 gap-y-2">
-             <span>© {new Date().getFullYear()} LOGISTICS AI</span>
+             <span>© {new Date().getFullYear()} HAUVIX</span>
              <Link href="/uk/how-it-works" className="hover:text-white underline">Як це працює</Link>
              <Link href="/uk/terms" className="hover:text-white underline">Умови користування</Link>
              <Link href="/uk/privacy" className="hover:text-white underline">Політика конфіденційності</Link>

@@ -68,7 +68,7 @@ export async function handleUpdate(update: any) {
         chatId,
         u
           ? `Ви вже підключені як <b>${esc(u.name)}</b>.\n\n${HELP}`
-          : `Вітаю! Це бот біржі <b>LOGISTICS AI</b>.\nЩоб отримувати вантажі і пропозиції, натисніть «Підключити Telegram» у кабінеті на сайті.`,
+          : `Вітаю! Це бот біржі <b>HAUVIX</b>.\nЩоб отримувати вантажі і пропозиції, натисніть «Підключити Telegram» у кабінеті на сайті.`,
         u ? undefined : [[{ text: "Відкрити кабінет", url: `${appUrl()}/uk/dashboard` }]]
       );
       return;

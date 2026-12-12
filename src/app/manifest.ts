@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // Сайт як додаток на телефоні (PWA): іконка на головному екрані, відкривається на весь екран
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "LOGISTICS AI — вантажна біржа",
-    short_name: "Logistics AI",
+    name: "HAUVIX — вантажна біржа",
+    short_name: "Hauvix",
     description: "Вантажі для водіїв і перевізники для замовників — з ШІ-диспетчером.",
     lang: "uk",
     start_url: "/uk/dashboard",
