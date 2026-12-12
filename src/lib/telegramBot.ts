@@ -14,6 +14,7 @@ import { notifyOrderEvent } from "./orderTelegram";
 import { suggestBackhaul } from "./driverSearch";
 import { translateStatus } from "./orderStatus";
 import { leaveReview, stars } from "./reviews";
+import { handleLocationMessage } from "./telegramLocation";
 
 let cachedUsername: string | null = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, "") || null;
 export async function botUsername() {
@@ -52,6 +53,12 @@ async function userByChat(chatId: string) {
 export async function handleUpdate(update: any) {
   await ensureTelegramSchema();
   if (update.callback_query) return handleCallback(update.callback_query);
+
+  // Геопозиція: разова точка або трансляція (оновлення трансляції приходять як edited_message)
+  const locMsg = update.message?.location ? update.message : update.edited_message?.location ? update.edited_message : null;
+  if (locMsg?.chat?.type === "private") {
+    return handleLocationMessage(String(locMsg.chat.id), locMsg, locMsg === update.edited_message);
+  }
 
   const msg = update.message;
   if (!msg?.chat || msg.chat.type !== "private") return;
