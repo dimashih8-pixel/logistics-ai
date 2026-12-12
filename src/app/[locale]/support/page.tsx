@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const metadata = { title: "Підтримка — LOGISTICS AI" };
+export const metadata = { title: "Підтримка — HAUVIX" };
 
 const EMAIL = "dimashih8@gmail.com";
 
@@ -13,7 +13,7 @@ export default function SupportPage() {
           Щось не працює або є питання? Напишіть нам — опишіть, що сталося, і вкажіть email, на який зареєстровано акаунт.
         </p>
         <a
-          href={`mailto:${EMAIL}?subject=${encodeURIComponent("LOGISTICS AI — підтримка")}`}
+          href={`mailto:${EMAIL}?subject=${encodeURIComponent("HAUVIX — підтримка")}`}
           className="inline-block mt-6 px-8 py-4 bg-blue-600 hover:bg-blue-700 rounded-xl font-bold text-lg transition"
         >
           ✉️ Написати на {EMAIL}

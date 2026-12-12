@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const metadata = { title: "Умови користування — LOGISTICS AI" };
+export const metadata = { title: "Умови користування — HAUVIX" };
 
 const OWNER = "Шиш Дмитро Олегович"; // після реєстрації ФОП — "ФОП Шиш Дмитро Олегович"
 const CONTACT_EMAIL = "dimashih8@gmail.com";
@@ -16,7 +16,7 @@ export default function TermsPage() {
         <p className="text-zinc-500 text-sm">Оновлено: {UPDATED}</p>
 
         <p className="mt-6">
-          Ці умови регулюють користування вантажною біржею LOGISTICS AI (сайт і Telegram-бот @logistics_ai_ua_bot, далі — «Біржа»).
+          Ці умови регулюють користування вантажною біржею HAUVIX (сайт і Telegram-бот @logistics_ai_ua_bot, далі — «Біржа»).
           Власник Біржі — {OWNER} (далі — «Адміністрація»). Реєструючись, ви підтверджуєте, що прочитали ці умови і погоджуєтесь з ними.
         </p>
 

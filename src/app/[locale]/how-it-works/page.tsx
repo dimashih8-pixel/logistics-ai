@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Як це працює — LOGISTICS AI",
+  title: "Як це працює — HAUVIX",
   description: "Українська вантажна біржа з ШІ-диспетчером: вантажі самі приходять водіям у Telegram, замовники розміщують вантаж одним повідомленням.",
 };
 
@@ -40,7 +40,7 @@ export default function HowItWorksPage() {
     <main className="min-h-screen bg-zinc-950 text-white pt-28 px-4 pb-20">
       <div className="max-w-4xl mx-auto">
         <h1 className="text-4xl md:text-6xl font-black tracking-tight">
-          Як працює <span className="text-blue-500">LOGISTICS AI</span>
+          Як працює <span className="text-blue-500">HAUVIX</span>
         </h1>
         <p className="text-zinc-300 text-lg md:text-xl mt-4 max-w-2xl">
           Біржа, де не треба цілодобово сидіти й ловити вантажі. ШІ-диспетчер сам зводить вантаж і найближчу підходящу машину —

@@ -74,7 +74,7 @@ export function Navbar() {
       <GpsTracker />
       <div className="text-lg md:text-2xl font-black whitespace-nowrap shrink-0">
         <Link href="/uk">
-          LOGISTICS <span className="text-blue-500">AI</span>
+          HAU<span className="text-blue-500">VIX</span>
         </Link>
       </div>
       
