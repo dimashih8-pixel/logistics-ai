@@ -40,6 +40,10 @@ export async function sendEmail(to: string, subject: string, html: string, text:
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       console.error("Brevo:", res.status, body);
+      // 429 / 402 або текст про ліміт/кредити — значить, закінчився безкоштовний ліміт листів
+      if (res.status === 429 || res.status === 402 || /limit|credit|quota/i.test(body)) {
+        await import("./alerts").then((m) => m.limitAlert("brevo", "out", `Brevo відповів ${res.status}`)).catch(() => {});
+      }
       return { sent: false, error: `поштовий сервіс відповів ${res.status}` };
     }
     return { sent: true, error: null };

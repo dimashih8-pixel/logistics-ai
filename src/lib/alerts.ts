@@ -49,3 +49,63 @@ export async function alertOwner(context: string, error: unknown) {
     console.error("alertOwner не спрацював:", e);
   }
 }
+
+// ── Ліміти безкоштовних сервісів ─────────────────────────────────────────────
+// Власнику в Telegram: «закінчується» (лишилось мало) або «закінчився» (сервіс відмовив через ліміт).
+// Те саме повідомлення — не частіше разу на 12 годин (позначка в AppSetting, бо пам'ять сервера скидається).
+
+type LimitService = "gemini" | "brevo" | "ors";
+
+const LIMIT_INFO: Record<LimitService, { name: string; what: string; effect: string; fix: string }> = {
+  gemini: {
+    name: "Gemini (ШІ)",
+    what: "голосовий пошук у боті, розбір вантажів, ШІ-помічник",
+    effect: "ШІ-функції тимчасово не відповідають, решта сайту працює",
+    fix: "Ліміт денний — завтра відновиться сам. Перевірити: Google AI Studio → ваш проєкт → Usage. Щоб без лімітів — увімкнути оплату в Google AI Studio.",
+  },
+  brevo: {
+    name: "Brevo (листи)",
+    what: "листи з підтвердженням email і відновленням пароля",
+    effect: "нові листи не доходять до користувачів",
+    fix: "Безкоштовно 300 листів на день — завтра відновиться. Якщо таке часто — платний тариф Brevo.",
+  },
+  ors: {
+    name: "OpenRouteService (відстані по дорогах)",
+    what: "відстані й час у дорозі між містами, лінія маршруту",
+    effect: "сайт рахує відстань по прямій — нічого не ламається, але цифри менш точні",
+    fix: "Ліміт денний — завтра відновиться сам.",
+  },
+};
+
+export async function limitAlert(service: LimitService, state: "low" | "out", detail?: string) {
+  try {
+    if (!telegramConfigured()) return;
+    const chat = await getAlertsChat();
+    if (!chat) return;
+    const key = `limitAlert:${service}:${state}`;
+    const row = await prisma.appSetting.findUnique({ where: { key } });
+    if (row && Date.now() - Number(row.value) < 12 * 3600_000) return;
+    await prisma.appSetting.upsert({ where: { key }, create: { key, value: String(Date.now()) }, update: { value: String(Date.now()) } });
+
+    const i = LIMIT_INFO[service];
+    const head = state === "low" ? `⚠️ <b>Закінчується ліміт: ${i.name}</b>` : `⛔ <b>Закінчився ліміт: ${i.name}</b>`;
+    await sendMessage(
+      chat,
+      `${head}\nЩо це: ${i.what}.` +
+        (state === "out" ? `\nЩо зараз: ${i.effect}.` : "") +
+        (detail ? `\n${esc(detail)}` : "") +
+        `\n\n${i.fix}`
+    );
+  } catch (e) {
+    console.error("limitAlert не спрацював:", e);
+  }
+}
+
+/** ORS віддає залишок денного ліміту в заголовках — попереджаємо, коли лишилось менше 10% */
+export function checkOrsHeaders(res: Response) {
+  const left = Number(res.headers.get("x-ratelimit-remaining"));
+  const total = Number(res.headers.get("x-ratelimit-limit"));
+  if (!Number.isFinite(left) || !Number.isFinite(total) || total <= 0) return;
+  if (res.status === 429 || left <= 0) void limitAlert("ors", "out");
+  else if (left / total < 0.1) void limitAlert("ors", "low", `Лишилось ${left} з ${total} запитів на сьогодні.`);
+}
