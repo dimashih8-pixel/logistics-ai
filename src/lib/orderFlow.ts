@@ -3,6 +3,7 @@ import { prisma } from "./db";
 import { TRANSITIONS } from "./orderStatus";
 import { finishedWaitCharge } from "./downtime";
 import { straightKm } from "./geo";
+import { backhaulAllowed } from "./backhaul";
 
 export type FlowResult = { ok: boolean; status?: 403 | 404 | 409; error?: string; message?: string; order?: any; backhaul?: boolean };
 const fail = (status: 403 | 404 | 409, error: string): FlowResult => ({ ok: false, status, error });
@@ -145,13 +146,15 @@ export async function respondOrder(userId: string, orderId: string, accept: bool
 
   try {
     if (accept) {
+      const backhaulOk = order.vehicleId ? await backhaulAllowed(order.vehicleId, order.cargoId) : false;
       await prisma.$transaction(async (tx) => {
         const res = await tx.order.updateMany({ where: { id: orderId, status: "CARRIER_SELECTED" }, data: { status: "CONFIRMED" } });
         if (res.count === 0) throw new RespondConflict("Замовлення вже змінено");
 
         if (order.vehicleId) {
           const busy = await tx.vehicle.updateMany({ where: { id: order.vehicleId, isAvailable: true }, data: { isAvailable: false } });
-          if (busy.count === 0) throw new RespondConflict("Ця машина вже зайнята іншим замовленням. Відмовтеся або звільніть машину.");
+          // Зайнята машина може підтвердити зворотний вантаж — звідти, куди везе зараз
+          if (busy.count === 0 && !backhaulOk) throw new RespondConflict("Ця машина вже зайнята іншим замовленням. Відмовтеся або звільніть машину.");
         }
 
         await tx.cargo.update({ where: { id: order.cargoId }, data: { status: "CONFIRMED" } });

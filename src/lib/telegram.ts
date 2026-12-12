@@ -106,6 +106,35 @@ export async function notifyUser(userId: string, html: string, buttons?: Button[
   await sendMessage(link.chatId, html, buttons);
 }
 
+/**
+ * Репутація замовника одним рядком для картки вантажу — водій бачить, з ким має справу, ще до «Взяти».
+ * Лише реальні дані: відгуки, завершені рейси, підтверджені адміністратором скарги.
+ */
+async function customerReputation(ids: string[]): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  if (!ids.length) return result;
+  const [users, done, complaints] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, rating: true, ratingCount: true, isVerified: true } }),
+    prisma.order.groupBy({ by: ["customerId"], where: { customerId: { in: ids }, status: "COMPLETED" }, _count: { _all: true } }),
+    prisma.complaint.groupBy({ by: ["targetUserId"], where: { targetUserId: { in: ids }, status: "CONFIRMED" }, _count: { _all: true } }),
+  ]);
+  const doneOf = new Map(done.map((d) => [d.customerId, d._count._all]));
+  const badOf = new Map(complaints.map((c) => [c.targetUserId, c._count._all]));
+  for (const u of users) {
+    const trips = doneOf.get(u.id) || 0;
+    const parts = [
+      u.ratingCount
+        ? `⭐ ${u.rating.toLocaleString("uk-UA", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} (відгуків: ${u.ratingCount})`
+        : "новий, відгуків ще немає",
+      trips ? `рейсів: ${trips}` : "",
+      u.isVerified ? "✔️ перевірений" : "",
+    ].filter(Boolean);
+    const bad = badOf.get(u.id);
+    result.set(u.id, `👤 Замовник: ${parts.join(" · ")}${bad ? `\n⚠️ <b>Підтверджених скарг: ${bad}</b>` : ""}`);
+  }
+  return result;
+}
+
 const money = (n: number | null | undefined) => (n ? `${n.toLocaleString("uk-UA")} грн` : "ціна договірна");
 const dateUa = (d: Date) => d.toLocaleDateString("uk-UA", { day: "2-digit", month: "2-digit", timeZone: "Europe/Kyiv" });
 
@@ -128,11 +157,12 @@ export async function telegramNewCargos(
         select: {
           id: true, fromCity: true, toCity: true, title: true, weightKg: true, bodyType: true,
           priceOffered: true, distanceKm: true, loadingDate: true, pallets: true,
-          fromLat: true, fromLng: true, toLat: true, toLng: true,
+          fromLat: true, fromLng: true, toLat: true, toLng: true, customerId: true,
         },
       }),
     ]);
     const risky = await riskSet(cargos.map((c) => c.id));
+    const repOf = await customerReputation([...new Set(cargos.map((c) => c.customerId))]).catch(() => new Map<string, string>());
     const isBlocked = new Set(blocked.map((b) => b.id));
     // Налаштування сповіщень: вимкнені нові вантажі або тихі години — не надсилаємо (на сайті вантаж усе одно видно)
     const { getPrefs, allowed } = await import("./notifPrefs");
@@ -161,6 +191,7 @@ export async function telegramNewCargos(
           `⚖️ ${(c.weightKg / 1000).toLocaleString("uk-UA")} т · ${esc(bodyTypeLabel(c.bodyType))}${c.pallets ? ` · ${c.pallets} пал.` : ""}`,
           `📅 Завантаження ${dateUa(c.loadingDate)}`,
           `💰 <b>${money(c.priceOffered)}</b>`,
+          repOf.get(c.customerId) || "",
           risky.has(c.id) ? `⚠️ <b>Зона ризику</b> — маршрут через зону бойових дій` : "",
           it.distanceKm != null ? `📍 До завантаження ≈ ${Math.round(it.distanceKm)} км` : "",
           wimCount.get(c.id) ? `⚖️ На маршруті вагових рамок (WIM): ${wimCount.get(c.id)}` : "",
