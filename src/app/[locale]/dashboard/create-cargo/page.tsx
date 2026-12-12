@@ -3,6 +3,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { PhoneInput } from "../../../../components/PhoneInput";
 import { BODY_TYPES } from "../../../../lib/labels";
 
 const CATEGORIES: [string, string][] = [
@@ -432,7 +433,7 @@ function CreateCargoForm() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
               <div>
                 <label className={labelCls}>Контактний телефон</label>
-                <input type="tel" placeholder="+380 (99) 123-45-67" required value={formData.contactPhone} onChange={set("contactPhone")} className={inputCls} />
+                <PhoneInput required value={formData.contactPhone} onChange={(contactPhone) => setFormData((f) => ({ ...f, contactPhone }))} className={inputCls} />
                 <p className="text-zinc-500 text-xs mt-1">Перевізник побачить номер після підтвердження замовлення.</p>
               </div>
               <div>

@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../../../lib/db";
 import { getCurrentUser, unauthorized, badRequest, conflict, validationError, serverError } from "../../../lib/api";
-import { passwordSchema } from "../../../lib/validation";
+import { passwordSchema, optionalUaPhone } from "../../../lib/validation";
 import { ensureTelegramSchema } from "../../../lib/telegram";
 
 // Мій профіль
@@ -23,11 +23,7 @@ export async function GET() {
 
 const profileSchema = z.object({
   name: z.string().trim().min(1, "вкажіть ім'я").max(100),
-  phone: z
-    .string()
-    .trim()
-    .max(30)
-    .refine((p) => p === "" || /^[+\d][\d\s()-]{6,}$/.test(p), "невірний номер телефону"),
+  phone: optionalUaPhone,
 });
 
 const passwordChangeSchema = z.object({

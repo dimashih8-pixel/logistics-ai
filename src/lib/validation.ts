@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BodyType, CargoCategory, CargoMode } from "@prisma/client";
+import { normalizeUaPhone } from "./phone";
 
 // Пустая строка из формы -> undefined, иначе число
 const optionalNumber = z.preprocess(
@@ -13,6 +14,26 @@ const optionalText = (max: number) =>
     z.string().trim().max(max).optional()
   );
 
+// Телефон: лише український, зберігаємо як +380XXXXXXXXX
+const phoneMsg = "номер має бути +380 і 9 цифр";
+export const optionalUaPhone = z.preprocess(
+  (v) => (typeof v === "string" && v.replace(/\D/g, "").replace(/^380$/, "") === "" ? undefined : v),
+  z.string().optional().transform((v, ctx) => {
+    if (v === undefined) return undefined;
+    const n = normalizeUaPhone(v);
+    if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: phoneMsg });
+    return n ?? undefined;
+  })
+);
+export const requiredUaPhone = z.string({ required_error: "вкажіть телефон" }).transform((v, ctx) => {
+  const n = normalizeUaPhone(v);
+  if (!n) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: v.replace(/\D/g, "").length < 5 ? "вкажіть телефон" : phoneMsg });
+    return z.NEVER;
+  }
+  return n;
+});
+
 // Пароль: щонайменше 8 символів, літери і цифри
 export const passwordSchema = z
   .string()
@@ -25,7 +46,7 @@ export const registerSchema = z.object({
   password: passwordSchema,
   privacyAccepted: z.literal(true, { errorMap: () => ({ message: "потрібна згода з Політикою конфіденційності" }) }),
   name: z.string().trim().min(1, "обов'язкове поле").max(100),
-  phone: optionalText(30),
+  phone: optionalUaPhone,
   // Только эти две роли можно выбрать при регистрации. ADMIN — никогда.
   role: z.enum(["CUSTOMER", "CARRIER"]).default("CUSTOMER"),
 });
@@ -63,7 +84,7 @@ export const cargoCreateSchema = z
     priceOffered: z.coerce.number({ invalid_type_error: "вкажіть ціну" }).positive("вкажіть ціну").max(100_000_000),
     loadingDate: z.coerce.date({ invalid_type_error: "невірна дата" }),
     notes: optionalText(2000),
-    contactPhone: z.string().trim().min(5, "вкажіть телефон").max(30),
+    contactPhone: requiredUaPhone,
     riskZone: z.boolean().optional(),
   })
   .refine((d) => d.tempMin === undefined || d.tempMax === undefined || d.tempMin <= d.tempMax, {
