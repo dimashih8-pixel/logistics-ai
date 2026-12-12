@@ -13,6 +13,7 @@ import { changeOrderStatus, markUnloaded, respondOrder } from "./orderFlow";
 import { notifyOrderEvent } from "./orderTelegram";
 import { suggestBackhaul } from "./driverSearch";
 import { translateStatus } from "./orderStatus";
+import { leaveReview, stars } from "./reviews";
 
 let cachedUsername: string | null = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, "") || null;
 export async function botUsername() {
@@ -265,6 +266,24 @@ async function handleCallback(q: any) {
     return;
   }
   if (data === "noop") return answer("");
+  if (data.startsWith("r:")) {
+    // Оцінка іншої сторони після завершеного рейсу: r:<orderId>:<1..5>
+    const [, orderId, n] = data.split(":");
+    const u = await userByChat(chatId);
+    if (!u || u.isBlocked) return answer("Чат не підключено до акаунта", true);
+    const rating = Number(n);
+    const r = await leaveReview(u.id, orderId, rating);
+    if (!r.ok) return answer(r.error || "Не вдалося", true);
+    await answer("Дякуємо за оцінку! ⭐");
+    if (q.message) {
+      await tg("editMessageReplyMarkup", {
+        chat_id: chatId,
+        message_id: q.message.message_id,
+        reply_markup: { inline_keyboard: [[{ text: `✓ Ваша оцінка: ${stars(rating)}`, url: `${appUrl()}/uk/dashboard/my-orders/${orderId}` }]] },
+      });
+    }
+    return;
+  }
   if (data.startsWith("p:")) {
     // Замовник піднімає ціну вантажу кнопкою з підказки
     const [, cargoId, priceStr] = data.split(":");

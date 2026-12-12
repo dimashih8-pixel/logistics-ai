@@ -3,6 +3,7 @@ import { prisma } from "./db";
 import { distancesTo } from "./geo";
 import { ensureCargoCoords } from "./matching";
 import { appUrl, esc, notifyUser } from "./telegram";
+import { backhaulAllowed } from "./backhaul";
 
 // Плоский тип: у проєкті strict вимкнено, тож розрізнення варіантів за ok не працює
 export type OfferResult = {
@@ -33,7 +34,11 @@ export async function createOffer(
   if (cargo.status !== "PUBLISHED") return { ok: false, status: 409, error: "Вантаж вже не приймає пропозиції" };
   if (cargo.customerId === carrierId) return { ok: false, status: 403, error: "Не можна робити пропозицію на свій вантаж" };
   if (!vehicle || vehicle.carrierId !== carrierId) return { ok: false, status: 403, error: "Це не ваша машина" };
-  if (!vehicle.isAvailable || vehicle.status !== "ACTIVE") return { ok: false, status: 409, error: "Машина зайнята або на ремонті" };
+  if (vehicle.status !== "ACTIVE") return { ok: false, status: 409, error: "Машина на ремонті" };
+  // Машина в рейсі може взяти зворотний вантаж — звідти, куди зараз везе
+  if (!vehicle.isAvailable && !(await backhaulAllowed(vehicleId, cargoId))) {
+    return { ok: false, status: 409, error: "Машина зайнята іншим рейсом" };
+  }
 
   // Повторна ставка того ж перевізника по тому ж вантажу — оновлюємо ціну, а не плодимо дублі
   const existing = await prisma.offer.findFirst({ where: { cargoId, carrierId, status: "pending" } });

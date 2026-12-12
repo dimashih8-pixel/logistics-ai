@@ -4,6 +4,7 @@ import type { DriverRequest } from "./ai";
 import { geocode, straightKm, type Point } from "./geo";
 import { bodyTypeLabel } from "./labels";
 import { telegramNewCargos, sendMessage, esc } from "./telegram";
+import { arrivalDay } from "./backhaul";
 
 const RADII = [50, 150, 300]; // км від водія до місця завантаження, розширюємо поступово
 const DEST_KM = 120;          // "в бік Києва" = розвантаження не далі 120 км від Києва
@@ -181,14 +182,19 @@ async function deliverCargos(carrierId: string, vehicleId: string, found: Found,
 }
 
 /**
- * Зворотне завантаження: водій розвантажився — одразу пропонуємо вантажі звідти.
+ * Зворотне завантаження — вантажі звідти, куди водій везе, щоб не їхати порожнім.
+ * stage "early" — одразу після підтвердження рейсу (на дату орієнтовного прибуття);
+ * "late" — після розвантаження: лише нові вантажі, які ще не надсилали.
  * Нічого не шле, якщо Telegram не підключено.
  */
-export async function suggestBackhaul(orderId: string) {
+export async function suggestBackhaul(orderId: string, stage: "early" | "late" = "late") {
   try {
     const o = await prisma.order.findUnique({
       where: { id: orderId },
-      select: { carrierId: true, vehicleId: true, cargo: { select: { toCity: true, toLat: true, toLng: true } } },
+      select: {
+        carrierId: true, vehicleId: true,
+        cargo: { select: { id: true, toCity: true, toLat: true, toLng: true, loadingDate: true, routeHours: true, distanceKm: true } },
+      },
     });
     if (!o?.vehicleId || o.cargo.toLat == null) return;
     const link = await prisma.telegramLink.findUnique({ where: { userId: o.carrierId } });
@@ -196,13 +202,47 @@ export async function suggestBackhaul(orderId: string) {
     const vehicle = await prisma.vehicle.findUnique({ where: { id: o.vehicleId }, select: { id: true, type: true, capacityKg: true } });
     if (!vehicle) return;
 
-    const { found, radius } = await findCargosNear({
+    const { found: all, radius } = await findCargosNear({
       carrierId: o.carrierId,
       vehicle,
       from: { lat: o.cargo.toLat, lng: o.cargo.toLng! },
-      // Найближчі дні: сьогодні ± 1 і завтра
-      date: new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" }),
+      // early — навколо дня прибуття; late — сьогодні ± 1 і завтра
+      date: stage === "early" ? arrivalDay(o.cargo) : new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" }),
     });
+    // Під час рейсу брати можна лише вантажі до 150 км від розвантаження (правило — lib/backhaul.ts)
+    const candidates = all.filter((c) => c.id !== o.cargo.id && (stage !== "early" || c.km <= 150));
+
+    if (stage === "early") {
+      if (!candidates.length) {
+        await sendMessage(
+          link.chatId,
+          `🔁 <b>Вантаж на зворотний шлях</b>\nБіля ${esc(o.cargo.toCity)} поки нічого підходящого немає. Перевірю ще раз, коли розвантажитесь.`
+        );
+        return;
+      }
+      await sendMessage(
+        link.chatId,
+        `🔁 <b>Вантаж на зворотний шлях</b>\nВи їдете в ${esc(o.cargo.toCity)} — ось що вже є звідти (до ${radius} км), щоб не повертатися порожнім.\nМожна брати вже зараз:`
+      );
+      await deliverCargos(o.carrierId, vehicle.id, candidates, radius);
+      return;
+    }
+
+    // Після розвантаження — лише нові, щоб не дублювати те, що надсилали після підтвердження
+    const sent = new Set(
+      (await prisma.cargoNotification.findMany({
+        where: { carrierId: o.carrierId, cargoId: { in: candidates.map((c) => c.id) } },
+        select: { cargoId: true },
+      })).map((n) => n.cargoId)
+    );
+    const found = candidates.filter((c) => !sent.has(c.id));
+    if (!found.length && candidates.length) {
+      await sendMessage(
+        link.chatId,
+        `🔁 <b>Зворотне завантаження</b>\nНових вантажів біля ${esc(o.cargo.toCity)} немає — ті, що я надсилав раніше, ще актуальні, дивіться вище.\nВи онлайн — щойно з'явиться новий, надішлю.`
+      );
+      return;
+    }
     if (!found.length) {
       await sendMessage(
         link.chatId,

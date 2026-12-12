@@ -2,6 +2,7 @@
 import { prisma } from "./db";
 import { nextActions, translateStatus } from "./orderStatus";
 import { appUrl, esc, notifyUser } from "./telegram";
+import { suggestBackhaul } from "./driverSearch";
 
 type Button = { text: string; url?: string; callback_data?: string };
 
@@ -53,6 +54,8 @@ export async function notifyOrderEvent(orderId: string, event: string, actorId: 
       await notifyUser(o.customerId, `✅ <b>Перевізник підтвердив замовлення</b>\n${route}\n🚚 ${esc(o.carrier.name)}${o.carrier.phone ? ` · ${esc(o.carrier.phone)}` : ""}`, [
         [{ text: "🔗 Відкрити замовлення", url: `${appUrl()}/uk/dashboard/my-orders/${o.id}` }],
       ]);
+      // Водію — одразу вантажі на зворотний шлях звідти, куди він їде
+      await suggestBackhaul(o.id, "early");
       return;
     }
 
@@ -67,7 +70,7 @@ export async function notifyOrderEvent(orderId: string, event: string, actorId: 
       event === "ARRIVED_UNLOADING" && otherSide === "customer"
         ? "\nКоли вантаж прийнято — підтвердіть отримання."
         : event === "DELIVERED" && otherSide === "carrier"
-        ? "\nДякуємо за рейс! Залиште відгук замовнику на сайті."
+        ? "\nДякуємо за рейс! Завершіть замовлення — і поставте оцінку замовнику прямо тут."
         : "";
     await notifyUser(other, `${icon} <b>${who}: ${label}</b>\n${route}${extra}`, actionButtons(o, otherSide));
 
@@ -77,9 +80,29 @@ export async function notifyOrderEvent(orderId: string, event: string, actorId: 
     if (mine.length > 1) {
       await notifyUser(actorId, `${icon} Відмічено: <b>${label}</b>\n${route}\nДалі:`, mine);
     }
+
+    // Рейс завершено — обидві сторони оцінюють одна одну кнопками
+    if (event === "COMPLETED") {
+      await askForReview(o.id, o.carrierId, `замовника <b>${esc(o.customer.name)}</b>`, route);
+      await askForReview(o.id, o.customerId, `перевізника <b>${esc(o.carrier.name)}</b>`, route);
+    }
   } catch (e) {
     console.error("Telegram: панель рейсу", e);
   }
+}
+
+/** Кнопки оцінки 1–5 ⭐ (r:<orderId>:<оцінка>). Не питаємо, якщо відгук уже є */
+async function askForReview(orderId: string, userId: string, whom: string, route: string) {
+  const done = await prisma.review.findUnique({ where: { orderId_authorId: { orderId, authorId: userId } } });
+  if (done) return;
+  await notifyUser(
+    userId,
+    `⭐ <b>Оцініть ${whom}</b>\n${route}\nВаша оцінка допоможе іншим не нарватися на несумлінних.`,
+    [
+      [1, 2, 3, 4, 5].map((n) => ({ text: `${n} ⭐`, callback_data: `r:${orderId}:${n}` })),
+      [{ text: "✍️ Написати відгук на сайті", url: `${appUrl()}/uk/dashboard/my-orders/${orderId}` }],
+    ]
+  );
 }
 
 /** Перевізник відмовився / замовник скасував вибір */
