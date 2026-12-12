@@ -216,6 +216,7 @@ async function geminiCall(payload: Record<string, unknown>): Promise<string> {
     throw new AiError(`Google не приймає ключ Gemini (${lastStatus}). Перевірте GEMINI_API_KEY`, lastText);
   }
   if (lastStatus === 429) {
+    await import("./alerts").then((m) => m.limitAlert("gemini", "out")).catch(() => {});
     throw new AiError("Ліміт безкоштовних запитів Gemini вичерпано (429). Спробуйте пізніше", lastText);
   }
   if (lastStatus === 404) {

@@ -58,6 +58,7 @@ async function geocodeORS(query: string): Promise<GeocodeResult & { label?: stri
     "&text=" +
     encodeURIComponent(query);
   const res = await fetchWithTimeout(url, { headers: { Accept: "application/json" } });
+  import("./alerts").then((m) => m.checkOrsHeaders(res)).catch(() => {});
   if (!res.ok) return { point: null, error: `OpenRouteService відповів ${res.status}` };
   const data = await res.json();
   const f = data?.features?.[0];
@@ -195,6 +196,7 @@ export async function distancesTo(sources: Point[], dest: Point): Promise<Distan
         units: "km",
       }),
     });
+    import("./alerts").then((m) => m.checkOrsHeaders(res)).catch(() => {});
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       console.error("OpenRouteService:", res.status, body);
@@ -328,6 +330,7 @@ export async function routeLine(from: Point, to: Point): Promise<[number, number
           signal: ctrl.signal,
           cache: "no-store",
         });
+        import("./alerts").then((m) => m.checkOrsHeaders(res)).catch(() => {});
         if (res.ok) {
           const geometry = (await res.json())?.routes?.[0]?.geometry;
           if (typeof geometry === "string") coords = decodePolyline(geometry).map(([lat, lng]) => [lng, lat]);
